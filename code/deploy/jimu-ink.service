@@ -1,0 +1,24 @@
+[Unit]
+Description=Jimu personal site
+After=network.target
+
+[Service]
+Type=exec
+User=jimu-ink
+Group=jimu-ink
+WorkingDirectory=/opt/jimu-ink/current/code
+ExecStart=/opt/jimu-ink/node/bin/node server.mjs
+StateDirectory=jimu-ink
+StateDirectoryMode=0700
+Environment=JIMU_DATA=/var/lib/jimu-ink/data JIMU_APPS=/var/lib/jimu-ink/apps
+EnvironmentFile=/etc/jimu-ink.env
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -136,7 +136,7 @@ git status --short --untracked-files=all -- blog/
 
 ## 部署计划
 
-第一阶段直接在服务器上拉取仓库代码，在仓库根目录执行 `npm --prefix code ci` 安装依赖，配置好数据目录、管理员密码和站点域名后，用 `npm --prefix code start` 启动 Node.js。前台、后台和 API 共用一个进程。
+第一阶段把 Git 中的 `code/` 直接部署到一台 Ubuntu 服务器。前台、后台和 API 共用一个 Node.js 进程，由 [systemd](code/deploy/jimu-ink.service) 管理。先通过 SSH 验收，完成备案和 HTTPS 配置后再对外开放。
 
 Nginx 接收 `jimu.ink` 的 HTTPS 请求，转发到同机的 Node.js 服务（`127.0.0.1:4178`）。管理员登录 `/admin` 后可以直接发布、更新和撤回文章，读者只能看到已发布版本。发文章无需重新部署代码。
 
@@ -155,7 +155,29 @@ flowchart TB
     class N app
 ```
 
-部署时在服务器上单独设置管理员密码，使用 `JIMU_ORIGIN=https://jimu.ink` 启动应用。Nginx 必须保留原始 Host，覆盖 `X-Forwarded-Proto` 为实际协议，并将 HTTP 请求重定向到 HTTPS。此模式只接受配置的 HTTPS 来源，并使用带 `Secure` 标记的会话 Cookie。本机直接访问时不设置 `JIMU_ORIGIN`。
+### 首次安装和私下验收
+
+使用一台运行 systemd 的 Ubuntu 服务器，准备好 `curl`、`xz-utils`、`iproute2` 和可使用免密 sudo 的普通账号。在本机仓库根目录执行以下命令，把 `JIMU_HOST` 设为实际的 SSH 目标。
+
+```sh
+export JIMU_HOST=ubuntu@your-server
+git archive --format=tar.gz HEAD code/ | ssh "$JIMU_HOST" 'set -e; dir=$(mktemp -d); cd "$dir"; tar xzf -; bash code/deploy/first-install.sh'
+```
+
+[首次安装脚本](code/deploy/first-install.sh) 校验 Node.js 安装包，按锁文件安装依赖并运行测试。测试通过后，它将代码放到 `/opt/jimu-ink/current/code`，将数据和工具放在 `/var/lib/jimu-ink/` 下。已有安装会中止。此时服务只监听服务器本机的 `127.0.0.1:14178`。
+
+在本机终端运行下面两条命令。第一条在服务器上设置独立的管理员密码，第二条建立 SSH 隧道。保持隧道开启，用浏览器打开[服务器首页](http://127.0.0.1:14178/)和[服务器后台](http://127.0.0.1:14178/admin)。按 `Ctrl+C` 结束隧道后，服务器上的应用会继续运行。
+
+```sh
+ssh -t "$JIMU_HOST" 'sudo -u jimu-ink env JIMU_DATA=/var/lib/jimu-ink/data /opt/jimu-ink/node/bin/node /opt/jimu-ink/current/code/admin-password.mjs'
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14178:127.0.0.1:14178 "$JIMU_HOST"
+```
+
+### 通过 Nginx 开放 HTTPS
+
+确认[腾讯云备案条件](https://cloud.tencent.com/document/faq/243/20220)已满足，准备好域名解析和有效证书，再启用 [Nginx 站点配置](code/deploy/nginx.conf)。核对证书路径，将 `/etc/jimu-ink.env` 中的端口改为 `PORT=4178`，另起一行加上 `JIMU_ORIGIN=https://jimu.ink`，然后重启 `jimu-ink.service`。将站点配置装入 Nginx 的 `conf.d/`，通过 `nginx -t` 后再加载。
+
+Nginx 必须保留原始 Host，覆盖 `X-Forwarded-Proto` 为实际协议，并将 HTTP 请求重定向到 HTTPS。此模式只接受配置的 HTTPS 来源，并使用带 `Secure` 标记的会话 Cookie。本机直接访问时不设置 `JIMU_ORIGIN`。
 
 上线前还需检查已发布工具的后端调用权限和用量限制。代码与数据分目录部署，升级或回滚代码时保留数据，定期做异机备份和恢复演练。
 

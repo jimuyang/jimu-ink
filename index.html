@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>积木</title>
+  <link rel="stylesheet" href="post.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='5' fill='white'/%3E%3Cpath fill='%231a1b1c' d='M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z'/%3E%3C/svg%3E">
+  <style>
+    body {
+      width: 87%;
+      max-width: 928px;
+      margin: 0 auto;
+      background: #fff;
+      color: #1a1b1c;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    header, .brand, nav {
+      display: flex;
+      align-items: center;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid #ebebeb;
+    }
+    header a {
+      color: inherit;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    header a:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 3px;
+    }
+    .brand {
+      gap: 9px;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: .035em;
+    }
+    nav { gap: clamp(23px, 5.15vw, 48px); }
+    [role="tab"] {
+      position: relative;
+      display: grid;
+      align-items: center;
+      height: 72px;
+      color: #68696c;
+      font-size: 15px;
+      line-height: 1;
+    }
+    [role="tab"]:hover, [aria-selected="true"] { color: #17191b; }
+    [aria-selected="true"] { font-weight: 600; }
+    [role="tab"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 -1px;
+      height: 2px;
+      background: currentColor;
+      transform: scaleX(0);
+    }
+    [aria-selected="true"]::after { transform: scaleX(1); }
+    @media (prefers-reduced-motion: no-preference) {
+      [role="tab"]::after { transition: transform .16s; }
+    }
+    @media (max-width: 490px) {
+      body { width: 89%; }
+      .brand { gap: 6px; font-size: 17px; }
+      .brand svg { width: 19px; height: 19px; }
+      nav { gap: 5.8vw; }
+      [role="tab"] { height: 64px; font-size: 14px; }
+    }
+    @media (max-width: 300px) {
+      .brand svg { display: none; }
+      nav { gap: 5vw; }
+      [role="tab"] { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#blog" aria-label="积木首页">
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        <path d="M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z"/>
+      </svg>
+      积木
+    </a>
+    <nav role="tablist" aria-label="栏目">
+      <a role="tab" id="tab-blog" href="#blog" aria-controls="panel-blog" aria-selected="true">博客</a>
+      <a role="tab" id="tab-tools" href="#tools" aria-controls="panel-tools" aria-selected="false" tabindex="-1">工具</a>
+      <a role="tab" id="tab-videos" href="#videos" aria-controls="panel-videos" aria-selected="false" tabindex="-1">视频</a>
+      <a role="tab" id="tab-business" href="#business" aria-controls="panel-business" aria-selected="false" tabindex="-1">商业</a>
+    </nav>
+  </header>
+  <main>
+    <section role="tabpanel" id="panel-blog" aria-labelledby="tab-blog"><!-- published-blog --></section>
+    <section role="tabpanel" id="panel-tools" aria-labelledby="tab-tools" hidden></section>
+    <section role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" hidden></section>
+    <section role="tabpanel" id="panel-business" aria-labelledby="tab-business" hidden></section>
+  </main>
+  <script src="site.js"></script>
+  <script>
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    function syncTabs() {
+      const [section, id] = location.hash.split('/');
+      const current = tabs.find(tab => tab.hash === section) ?? tabs[0];
+      for (const tab of tabs) {
+        const active = tab === current;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+      }
+      const panel = document.getElementById(current.getAttribute('aria-controls'));
+      if (location.protocol !== 'file:' && typeof Jimu !== 'undefined') Jimu.show(panel, current.hash.slice(1), id);
+    }
+    document.querySelector('nav').addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const index = tabs.indexOf(event.target);
+      let next;
+      switch (event.key) {
+        case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+        case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        case 'Home': next = 0; break;
+        case 'End': next = tabs.length - 1; break;
+        case ' ': next = index; break;
+        default: return;
+      }
+      event.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    });
+    window.addEventListener('hashchange', syncTabs);
+    window.addEventListener('pageshow', event => { if (event.persisted) syncTabs() });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !location.hash.includes('/')) syncTabs();
+    });
+    syncTabs();
+  </script>
+</body>
+</html>

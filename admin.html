@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>发布后台 · 积木</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/post.css">
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/site.js" defer></script>
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/admin">
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        <path d="M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z"/>
+      </svg>积木<span>发布后台</span>
+    </a>
+    <div class="actions">
+      <span class="local">仅本机</span>
+      <a href="/" target="_blank" rel="noopener">查看前台 ↗</a>
+    </div>
+  </header>
+  <main>
+    <section id="library">
+      <div class="heading">
+        <h1>内容管理</h1>
+        <div class="actions">
+          <a class="btn black" href="/admin?new=blog">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 12-12 4 4L9 19l-6 2zM14 6l4 4M14 21h7"/></svg>写博客
+          </a>
+          <a class="btn" href="/admin?new=tools">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>添加工具
+          </a>
+        </div>
+      </div>
+      <div class="filters">
+        <div id="kinds" aria-label="筛选栏目" role="group">
+          <button data-kind="all" aria-pressed="true">全部</button>
+          <button data-kind="blog" aria-pressed="false">博客</button>
+          <button data-kind="tools" aria-pressed="false">工具</button>
+        </div>
+        <div class="actions">
+          <select id="state" aria-label="发布状态">
+            <option value="">全部状态</option><option>草稿</option><option>已发布</option><option>有修改</option>
+          </select>
+          <input id="search" type="search" aria-label="搜索标题" placeholder="搜索标题">
+        </div>
+      </div>
+      <div id="rows"></div>
+      <div id="empty" hidden>
+        <svg viewBox="0 0 84 70" width="84" height="70" aria-hidden="true">
+          <path d="M7 61h70" stroke="#d7d9d8"/>
+          <rect x="19" y="13" width="34" height="43" rx="4" transform="rotate(-13 36 34)" fill="#f5f6f5" stroke="#cbd0cf"/>
+          <rect x="28" y="10" width="36" height="49" rx="4" fill="white" stroke="#555955" stroke-width="1.45"/>
+          <path d="M35 21h15M35 27h21M35 33h12" stroke="#838984" stroke-linecap="round" stroke-width="1.5"/>
+          <path d="m48 46 20-20q1-1 2 0l4 4q1 1 0 2L54 52l-8 2z" fill="#e4ede6" stroke="#374c40" stroke-width="1.4"/>
+          <path d="m65 29 6 6M48 46l6 6" stroke="#374c40" stroke-width="1.3"/>
+        </svg>
+        <h2>还没有内容</h2>
+        <p>草稿留在这里，发布后才会出现在前台。</p>
+      </div>
+    </section>
+    <section id="editor" hidden>
+      <div class="heading edit-heading">
+        <div class="crumb"><a href="/admin">← 内容管理</a><span>/</span><strong id="kind"></strong></div>
+        <div class="actions">
+          <button id="save" class="btn">保存草稿</button>
+          <button id="preview" class="btn">保存并预览</button>
+          <button id="publish" class="btn black">发布到本机</button>
+        </div>
+      </div>
+      <div id="live" hidden>
+        <a id="open-live" target="_blank" rel="noopener">查看已发布版本 ↗</a>
+        <button id="withdraw">撤回发布</button>
+      </div>
+      <fieldset id="fields">
+        <input id="title" maxlength="100" aria-label="标题" autocomplete="off" placeholder="文章标题">
+        <input id="summary" maxlength="240" aria-label="简介" autocomplete="off" placeholder="一句话简介（选填）">
+        <div id="tool" hidden>
+          <div class="modes" aria-label="工具发布方式" role="group">
+            <button data-mode="html" aria-pressed="true">HTML 文件</button>
+            <button data-mode="link" aria-pressed="false">应用链接</button>
+            <button data-mode="app" aria-pressed="false">本机应用</button>
+          </div>
+          <div data-field="html">
+            <div class="file-picker"><button class="btn" id="pick">选择 HTML 文件</button><span id="filename">未选择文件</span></div>
+            <input id="html" type="file" accept=".html,.htm,text/html" hidden>
+            <p>上传单个 HTML 文件，最大 8 MB。请内嵌样式、脚本和图片。需要联网或登录的工具请用应用链接。</p>
+          </div>
+          <div data-field="link" hidden>
+            <input id="link" type="url" placeholder="https:// 或 http://127.0.0.1:端口" aria-label="应用地址">
+            <p>点击前台的「打开工具」会在新标签页访问这个地址。已有后端服务需保持运行。</p>
+          </div>
+          <div data-field="app" hidden>
+            <div class="file-picker"><select id="app" aria-label="选择本机应用"></select><button id="scan" class="btn">重新读取目录</button></div>
+            <p>将自己编写的 index.html 和 server.mjs 放进 personal-site/apps/应用名/。改完文件，点「重新读取目录」再保存。</p>
+            <details><summary>如何连接后端和数据库？</summary>
+              <p>前端调用 <code>await window.jimu.call('list', {})</code>。后端文件默认导出 <code>async function ({ action, input, db, preview })</code>，返回可转成 JSON 的结果。db 是该工具的 SQLite 连接，预览用独立数据库。</p>
+              <p>服务端代码有本机权限，只放你信任的代码。密钥通过服务进程环境变量读取。预览也会运行真实后端，涉及扣费、发信等操作时请先判断 preview。</p>
+            </details>
+          </div>
+        </div>
+        <div class="writer">
+          <div class="toolbar">
+            <span id="format">Markdown</span>
+            <div class="actions">
+              <button id="import">导入 .md</button>
+              <button id="image">插入图片</button>
+              <button id="export">导出 .md</button>
+            </div>
+          </div>
+          <input id="md" type="file" accept=".md,.markdown,text/markdown" hidden>
+          <input id="picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <textarea id="body" aria-label="Markdown 正文" placeholder="开始写作，或导入 Markdown 文件…" spellcheck="false"></textarea>
+        </div>
+      </fieldset>
+      <div class="foot"><span id="status" role="status"></span><span id="count"></span></div>
+    </section>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <dialog id="reader" aria-label="草稿预览">
+    <div class="reader-bar"><span>草稿预览</span><button class="btn" id="close">继续编辑</button></div>
+    <div id="draft"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

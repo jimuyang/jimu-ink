@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>积木 · 顶部导航设计</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 var(--font-sans,system-ui,sans-serif);color:var(--foreground,light-dark(#1c1d20,#eee))}
+main{max-width:1060px;margin-inline:auto}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+section{margin-block:0 19px}
+section:last-of-type{margin-bottom:1px}
+header{display:flex;align-items:center;gap:10px;height:36px}
+header b{font:600 13px var(--font-mono,monospace);border-right:1px solid var(--border,#81868e52);padding-right:10px}
+header h2{font-size:13px;font-weight:500;letter-spacing:.04em;margin:0}
+header button{font-size:12px;color:var(--muted-foreground,light-dark(#65666a,#b4b7bc));margin-left:auto;display:flex;align-items:center;gap:5px;padding:6px 0 6px 10px}
+header button:hover{color:inherit}
+header svg{height:13px;width:13px;stroke:currentColor;stroke-width:1.6;fill:none}
+.sample{container-type:inline-size;min-height:132px;overflow:hidden;border-radius:var(--radius,12px);box-shadow:0 0 0 1px #81899436;position:relative;isolation:isolate;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.solo .sample{min-height:420px}
+.bar{display:flex;align-items:center;max-width:928px;margin:auto;width:87%;min-height:78px}
+.brand{display:inline-flex;align-items:center;flex-shrink:0}
+nav{display:flex;align-items:center}
+.tab{font-size:15px;position:relative;line-height:1;white-space:nowrap;transition:color .16s,background-color .16s;min-height:44px}
+.tab[aria-selected=true]{font-weight:600}
+.d{background:#fff;color:#1a1b1c}
+.d .bar{justify-content:space-between;min-height:72px;border-bottom:1px solid #ebebeb}
+.d .brand{font-weight:650;font-size:20px;letter-spacing:.035em;gap:9px}
+.d .brand svg{width:24px;height:24px}
+.d nav{gap:clamp(23px,5.15cqw,48px)}
+.d .tab{height:72px;color:#68696c}
+.d .tab:hover,.d .tab[aria-selected=true]{color:#17191b}
+.d .tab::after{position:absolute;content:"";height:2px;bottom:-1px;left:0;right:0;background:currentColor;transform:scaleX(0);transition:transform .16s}
+.d .tab[aria-selected=true]::after{transform:scaleX(1)}
+.e{background:#fbf9f3;color:#49453f}
+.e .bar,.f .bar{justify-content:center}
+.e .bar{min-height:94px}
+.e nav{gap:clamp(20px,7.2cqw,66px)}
+.e .tab{font:500 18px/1.5 "Songti SC","STSong","Noto Serif CJK SC",serif;letter-spacing:.12em;padding-left:.12em}
+.e .tab:hover,.e .tab[aria-selected=true]{color:#a7341e}
+.e .tab[aria-selected=true]{font-weight:700}
+.e .tab[aria-selected=true]::after{position:absolute;content:"";left:50%;transform:translateX(-50%);width:5px;height:5px;background:currentColor;border-radius:50%;bottom:-1px}
+.f{background:#fff;color:#606268}
+.f .bar{min-height:92px}
+.f nav{padding:4px;border-radius:99px;background:#f2f3f5;position:relative;isolation:isolate}
+.f nav::before{content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/4);border-radius:99px;background:#fff;box-shadow:0 1px 3px #131a3230,0 0 0 1px #18213d06;z-index:-1;transform:translateX(calc(100% * var(--selected,0)));transition:transform .24s cubic-bezier(.2,.7,.2,1)}
+.f .tab{width:clamp(52px,20cqw,86px);min-height:36px;font-size:14px;border-radius:99px}
+.f .tab:hover,.f .tab[aria-selected=true]{color:#101116}
+.g{background:#151617;color:#f3f4f3}
+.g .bar{gap:clamp(20px,5.2cqw,56px)}
+.g .brand{font:800 21px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.06em}
+.g .brand::after{content:"";display:block;width:5px;height:5px;border-radius:50%;margin:11px 0 0 3px;background:#befd80}
+.g nav{gap:clamp(20px,4.5cqw,43px);padding-left:clamp(20px,5.2cqw,56px);position:relative}
+.g nav::before{position:absolute;content:"";left:0;background:#3d3f41;height:15px;width:1px}
+.g .tab{color:#a6a8ab}
+.g .tab:hover{color:#fff}
+.g .tab[aria-selected=true]{color:#befd80}
+@container (max-width:490px){
+ .bar{width:89%;min-height:66px}
+ .tab{font-size:14px}
+ .d .brand{gap:6px;font-size:17px}
+ .d .brand svg{width:19px;height:19px}
+ .d nav{gap:5.8cqw}
+ .d .tab,.d .bar{height:64px;min-height:64px}
+ .e .bar,.f .bar{min-height:81px}
+ .e nav{gap:9cqw}
+ .e .tab{font-size:16px}
+ .g .brand{font-size:17px}
+ .g .brand::after{margin:8px 0 0 2px;width:4px;height:4px}
+ .g nav{flex:1;justify-content:space-between;gap:0}
+}
+@container (max-width:300px){
+ .tab{font-size:13px}
+ .d .brand svg,.g nav::before{display:none}
+ .g nav{padding:0}
+ .e nav,.d nav{gap:5cqw}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="D" data-name="右侧细线">
+    <div class="sample d">
+      <div class="bar">
+        <span class="brand"><svg viewBox="0 0 28 28" fill="currentColor" aria-hidden="true"><path d="M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z"/></svg>积木</span>
+        <nav></nav>
+      </div>
+    </div>
+  </section>
+  <section id="E" data-name="居中文字">
+    <div class="sample e"><div class="bar"><nav></nav></div></div>
+  </section>
+  <section id="F" data-name="圆角分段">
+    <div class="sample f"><div class="bar"><nav></nav></div></div>
+  </section>
+  <section id="G" data-name="深色左对齐">
+    <div class="sample g">
+      <div class="bar"><span class="brand">JIMU</span><nav></nav></div>
+    </div>
+  </section>
+</main>
+<script>
+const variants = Array.from(document.querySelectorAll('section'));
+const labels = ['博客', '工具', '视频', '商业'];
+const expand = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>';
+function compare(id) {
+  document.querySelector('main').classList.toggle('solo', Boolean(id));
+  for (const box of variants) {
+    box.hidden = Boolean(id && box.id !== id);
+    box.querySelector('header button').innerHTML = id ? '返回对照' : '单独看' + expand;
+  }
+}
+for (const box of variants) {
+  const heading = document.createElement('header');
+  heading.innerHTML = '<b>' + box.id + '</b><h2>' + box.dataset.name + '</h2><button></button>';
+  box.prepend(heading);
+  heading.querySelector('button').onclick = () => {
+    compare(box.parentElement.classList.contains('solo') ? '' : box.id);
+    box.scrollIntoView({block:'nearest'});
+  };
+  const nav = box.querySelector('nav');
+  nav.setAttribute('role','tablist');
+  nav.setAttribute('aria-label',box.dataset.name);
+  function select(index) {
+    nav.style.setProperty('--selected',index);
+    Array.from(nav.children).forEach((button,i) => {
+      button.setAttribute('aria-selected',String(i === index));
+      button.tabIndex = i === index ? 0 : -1;
+      document.getElementById(button.getAttribute('aria-controls')).hidden = i !== index;
+    });
+  }
+  labels.forEach((label,i) => {
+    const tab = document.createElement('button');
+    tab.className = 'tab';
+    tab.id = box.id + '-tab-' + i;
+    tab.setAttribute('role','tab');
+    tab.textContent = label;
+    const panel = document.createElement('div');
+    panel.id = box.id + '-panel-' + i;
+    panel.setAttribute('role','tabpanel');
+    panel.setAttribute('aria-labelledby',tab.id);
+    tab.setAttribute('aria-controls',panel.id);
+    tab.onclick = () => select(i);
+    tab.onkeydown = event => {
+      const target = {ArrowRight:(i+1)%4,ArrowLeft:(i+3)%4,Home:0,End:3}[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      select(target);
+      nav.children[target].focus();
+    };
+    nav.append(tab);
+    box.querySelector('.sample').append(panel);
+  });
+  select(0);
+}
+document.addEventListener('keydown',event=>{ if(event.key==='Escape') compare('') });
+compare(variants.find(box=>location.hash === '#'+box.id)?.id);
+</script>
+</body>
+</html>

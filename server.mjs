@@ -1,0 +1,92 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { openStore, check, maxFile } from './store.mjs';
+
+const root = import.meta.dirname;
+const pages = new Map([
+  ['/','index.html'], ['/index.html','index.html'], ['/admin','admin.html'], ['/admin/','admin.html'],
+  ['/admin.js','admin.js'], ['/admin.css','admin.css'], ['/site.js','site.js'], ['/post.css','post.css']
+]);
+const types = {html:'text/html',css:'text/css',js:'text/javascript'};
+async function content(req, limit) {
+  check(Number(req.headers['content-length']||0)<=limit,'文件太大',413);
+  const chunks=[];
+  let total=0;
+  for await (const chunk of req) {
+    total+=chunk.length;
+    check(total<=limit,'请求太大',413);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+export function createSite({data=join(root,'data'),apps=join(root,'apps')}={}) {
+  const store=openStore(data,apps);
+  const server=createServer(async (req,res)=>{
+    const send = (status,type,body) => {
+      res.writeHead(status,{'Content-Type':type,'Content-Length':Buffer.byteLength(body)});
+      res.end(body);
+    };
+    const json=(object,status=200)=>send(status,'application/json; charset=utf-8',JSON.stringify(object));
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Cache-Control','no-store');
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src 'self'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; base-uri 'none'");
+    try {
+      const port=req.socket.localPort, host=req.headers.host;
+      check([`127.0.0.1:${port}`,`localhost:${port}`].includes(host),'仅本机访问',403);
+      const origin='http://'+host;
+      const {pathname:path}=new URL(req.url,origin);
+      if(req.method==='GET' && pages.has(path)){
+        const name=pages.get(path);
+        return send(200,types[name.split('.').at(-1)]+'; charset=utf-8',await readFile(join(root,name)));
+      }
+      const image=path.match(/^\/images\/([0-9a-f]{64}\.(png|jpeg|gif|webp))$/);
+      if(image && req.method==='GET') {
+        return send(200,'image/'+image[2],await readFile(join(store.images,image[1])));
+      }
+      check(path.startsWith('/api/'),'没有此页面',404);
+      // Sandboxed tools and other sites must not be able to operate the editor.
+      check(req.headers['x-jimu']==='1' && (!req.headers.origin || req.headers.origin===origin),'请求来源无效',403);
+      const isEditor=path.startsWith('/api/admin/');
+      const target=path.match(/^\/api\/(?:admin\/)?entries\/([a-f0-9]{16})(\/call)?$/);
+      if(req.method==='GET'){
+        if(path==='/api/entries') return json(store.list());
+        if(path==='/api/admin/entries') return json(store.list(true));
+        if(path==='/api/admin/apps') return json(store.appNames());
+        if(target && !target[2]) return json(store.read(target[1],isEditor));
+      }
+      if(req.method==='POST'){
+        check(req.headers.origin===origin,'请求来源无效',403);
+        if(path==='/api/admin/images') return json(store.saveImage(await content(req,maxFile)));
+        check(req.headers['content-type']?.split(';')[0]==='application/json','需要 JSON 请求');
+        const raw=await content(req,target ? 1024*1024 : 20*1024*1024);
+        let input;
+        try{ input=JSON.parse(raw.toString('utf8')) }catch{ check(false,'请求格式有误') }
+        check(input && typeof input==='object','请求格式有误');
+        if(path==='/api/admin/save') return json(store.save(input));
+        if(path==='/api/admin/withdraw') return json(store.withdraw(input));
+        if(target?.[2])return json(await store.call(target[1],input,isEditor));
+      }
+      check(false,'找不到此接口',404);
+    }catch(error){
+      const status=error.status || (error.code==='ENOENT'?404:500);
+      if(status===500)console.error(error.name, error.code || 'request failed');
+      if(!res.headersSent)json({error:error.status?error.message:status===404?'文件不存在':'处理失败，请检查本机服务或工具代码'},status);
+    }
+  });
+  server.on('close',store.close);
+  return server;
+}
+
+if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
+  process.umask(0o077);
+  const server=createSite({data:process.env.JIMU_DATA,apps:process.env.JIMU_APPS});
+  server.listen(Number(process.env.PORT||4178),'127.0.0.1',()=>{
+    const url='http://127.0.0.1:'+server.address().port;
+    console.log('积木  '+url+'/');
+    console.log('发布后台  '+url+'/admin');
+  });
+}

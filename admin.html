@@ -95,7 +95,7 @@
           </div>
           <div data-field="app" hidden>
             <div class="file-picker"><select id="app" aria-label="选择本机应用"></select><button id="scan" class="btn">重新读取目录</button></div>
-            <p>将自己编写的 index.html 和 server.mjs 放进 personal-site/apps/应用名/。改完文件，点「重新读取目录」再保存。</p>
+            <p>将自己编写的 index.html 和 server.mjs 放进 jimu-ink/apps/应用名/。改完文件，点「重新读取目录」再保存。</p>
             <details><summary>如何连接后端和数据库？</summary>
               <p>前端调用 <code>await window.jimu.call('list', {})</code>。后端文件默认导出 <code>async function ({ action, input, db, preview })</code>，返回可转成 JSON 的结果。db 是该工具的 SQLite 连接，预览用独立数据库。</p>
               <p>服务端代码有本机权限，只放你信任的代码。密钥通过服务进程环境变量读取。预览也会运行真实后端，涉及扣费、发信等操作时请先判断 preview。</p>

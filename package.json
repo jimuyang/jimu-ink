@@ -1,5 +1,5 @@
 {
-  "name": "jimu-personal-site",
+  "name": "jimu-ink",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },

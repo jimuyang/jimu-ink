@@ -1,18 +1,22 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {randomBytes} from 'node:crypto';
 import {mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createSite} from '../server.mjs';
 import {buildBlog} from '../build-blog.mjs';
 import {exportBlog} from '../export-blog.mjs';
+import {setPassword} from '../auth.mjs';
 
 async function site(t) {
   const dir=mkdtempSync(join(tmpdir(),'jimu-test-'));
   const apps=join(dir,'apps');
   const data=join(dir,'data');
-  let server,origin;
+  const password=randomBytes(24).toString('hex');
+  await setPassword(data,password);
+  let server,origin,cookie;
   async function start() {
     server=createSite({data,apps});
     server.listen(0,'127.0.0.1');
@@ -25,9 +29,16 @@ async function site(t) {
   }
   await start();
   t.after(async()=>{ await stop(); rmSync(dir,{recursive:true,force:true}) });
+  const login=await fetch(origin+'/api/auth/login',{
+    method:'POST',headers:{'X-Jimu':'1',Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({username:'admin',password})
+  });
+  assert.equal(login.status,200);
+  cookie=login.headers.get('set-cookie').split(';')[0];
   async function api(path,input,expected=200) {
     const response=await fetch(origin+'/api/'+path,{
-      headers:{'X-Jimu':'1',Origin:origin,'Content-Type':'application/json'},
+      headers:{'X-Jimu':'1',Origin:origin,'Content-Type':'application/json',
+        ...(path.startsWith('admin/') && {Cookie:cookie})},
       method:input===undefined?'GET':'POST',
       body:Buffer.isBuffer(input)?input:JSON.stringify(input)
     });
@@ -36,7 +47,7 @@ async function site(t) {
     return result;
   }
   const blog=join(dir,'blog');
-  return {apps,origin,api,blog,archive:()=>exportBlog({data,output:blog}),build:()=>buildBlog({data,output:join(dir,'dist')}),
+  return {apps,origin,api,blog,cookie,archive:()=>exportBlog({data,output:blog}),build:()=>buildBlog({data,output:join(dir,'dist')}),
     restart:async()=>{await stop();await start()}};
 }
 
@@ -108,12 +119,22 @@ test('trusted tool snapshots keep preview database and published versions apart'
   await api(call,{action:'get',revision:3},404);
 });
 test('local access boundaries and blog images',async t=>{
-  const {origin,api}=await site(t);
+  const {origin,api,cookie}=await site(t);
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
   const img=await api('admin/images',png);
-  const res=await fetch(origin+img.url);
+  const getImage=()=>fetch(origin+img.url);
+  assert.equal((await getImage()).status,404);
+  const res=await fetch(origin+img.url,{headers:{cookie}});
   assert.equal(res.headers.get('content-type'),'image/png');
   assert.deepEqual(Buffer.from(await res.arrayBuffer()),png);
+  const example=await api('admin/save',{kind:'blog',title:'Example',action:'publish',body:'    ![pic]('+img.url+')'});
+  assert.equal((await getImage()).status,404);
+  const live=await api('admin/save',{...example,action:'publish',body:'![pic]('+img.url+')'});
+  assert.equal((await getImage()).status,200);
+  const draft=await api('admin/save',{...live,action:'draft',body:'Revised'});
+  assert.equal((await getImage()).status,200);
+  await api('admin/withdraw',draft);
+  assert.equal((await getImage()).status,404);
   await api('admin/images',Buffer.from('hello'),400);
   assert.equal((await fetch(origin+'/api/admin/entries')).status,403);
   assert.equal((await fetch(origin+'/api/admin/save',{method:'POST',headers:{Origin:'null','X-Jimu':'1'}})).status,403);

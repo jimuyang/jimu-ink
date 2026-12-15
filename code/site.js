@@ -12,7 +12,7 @@ const Jimu = (() => {
     }
     const response=await fetch(path,options);
     const result=await response.json();
-    if(!response.ok) throw new Error(result.error||'请求失败');
+    if(!response.ok) throw Object.assign(new Error(result.error||'请求失败'),{status:response.status});
     return result;
   }
   function node(tag,text,cls) {

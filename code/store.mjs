@@ -157,6 +157,15 @@ export function openStore(data, apps) {
       revision=revision+1,updated=? WHERE id=?`).run(Date.now(),row.id);
     return item(lookup(row.id),true);
   }
+  const liveImages = db.prepare(`SELECT json_extract(live,'$.body') AS body FROM entries
+    WHERE live IS NOT NULL AND instr(json_extract(live,'$.body'),?)>0`);
+  function publicImage(filename) {
+    // A path in sample code is not a published image.
+    for (const {body} of liveImages.iterate(filename)) {
+      if(md.render(body).includes('<img src="/images/'+filename+'"'))return true;
+    }
+    return false;
+  }
   function saveImage(bytes) {
     const ext = bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a' ? 'png'
       : bytes.subarray(0,3).toString('hex')==='ffd8ff' ? 'jpeg'
@@ -184,6 +193,6 @@ export function openStore(data, apps) {
       return {result:(await handler({action, input:input.input, db:database, preview}))??null};
     } finally { database.close() }
   }
-  return {images, list, appNames, save, withdraw, saveImage, call,
+  return {images, list, appNames, save, withdraw, saveImage, publicImage, call,
     read:(id,draft=false)=>item(lookup(id),draft), close:()=>db.close()};
 }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>管理员登录 · 积木</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/site.js" defer></script>
+  <script src="/login.js" defer></script>
+</head>
+<body class="signin" data-ready="false">
+  <header>
+    <a class="brand" href="/">
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        <path d="M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z"/>
+      </svg>积木<span>发布后台</span>
+    </a>
+    <a href="/">返回前台 ↗</a>
+  </header>
+  <main>
+    <section id="setup">
+      <h1>设置管理员密码</h1>
+      <p>首次使用，请在运行积木的电脑上进入仓库根目录，执行以下命令。</p>
+      <code>npm --prefix code run admin:password</code>
+      <p>按提示设置密码后，使用账号 admin 登录。</p>
+      <a class="btn black" href="">已设置，刷新登录</a>
+    </section>
+    <form id="login" method="post">
+      <h1>登录发布后台</h1>
+      <label for="username">账号</label>
+      <input id="username" name="username" value="admin" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <label for="password">密码</label>
+      <div class="password-row">
+        <input id="password" name="password" type="password" placeholder="输入管理员密码" autocomplete="current-password" required autofocus>
+        <button id="reveal" type="button" aria-controls="password">显示</button>
+      </div>
+      <p role="alert" id="login-error" hidden></p>
+      <button class="btn black" type="submit">登录</button>
+    </form>
+  </main>
+</body>
+</html>

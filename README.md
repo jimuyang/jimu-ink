@@ -2,11 +2,22 @@
 
 > 积木是一个用原生 HTML、CSS、JavaScript 和 Node.js 搭建的个人站。一个进程提供前台、Markdown 发布后台和 API，SQLite 保存草稿与已发布内容。
 
-[本机启动](#本机启动) · [写博客](#写博客) · [发布工具](#发布工具) · [博客归档](#博客归档) · [静态导出](#静态导出) · [部署计划](#部署计划)
+[阶段版本](#阶段版本) · [本机启动](#本机启动) · [后台登录](#后台登录) · [写博客](#写博客) · [发布工具](#发布工具) · [博客归档](#博客归档) · [静态导出](#静态导出) · [部署计划](#部署计划)
 
 - [code/](code/) 包含前台、发布后台、API、工具、构建脚本和测试。
 - [blog/](blog/) 收录已发布的 Markdown 文章和对应配图。
 - [designs/](designs/) 保存[首页方案](designs/index.html)和[顶部导航方案](designs/tabs.html)。
+
+## 阶段版本
+
+每个阶段验收通过后，把代码和对应的 Git 标签一起推送到仓库。已有标签固定在原提交，后续修改进入新版本。
+
+| 阶段 | 代码 | 可以验证的功能 |
+| --- | --- | --- |
+| 01 · 本机个人站 | [stage-01-local-site](https://github.com/jimuyang/jimu-ink/tree/stage-01-local-site) | 本机写作、发布工具、导出博客。该版没有登录保护，只在本机试用。 |
+| 02 · 后台鉴权 | [stage-02-admin-auth](https://github.com/jimuyang/jimu-ink/tree/stage-02-admin-auth) | 管理员登录、退出、会话失效、草稿与图片访问控制。 |
+
+可以单独下载任一标签的源码。复现旧版时请在新目录里使用空数据库，避免旧版后台读取日常站点的数据。
 
 ## 本机启动
 
@@ -15,14 +26,40 @@
 ```sh
 npm --prefix code ci
 npm --prefix code test
+npm --prefix code run admin:password
 npm --prefix code start
 ```
 
 打开[首页](http://127.0.0.1:4178/)或[发布后台](http://127.0.0.1:4178/admin)。首次启动自动创建空数据库。日常运行只需在仓库根目录执行 `npm --prefix code start`，也可以进入 `code/` 后执行 `npm start`。目前可发布博客和工具，视频和商业仅保留栏目入口。
 
-**当前版本仅供本机使用。** 服务只监听 `127.0.0.1:4178`，尚未实现管理员登录，请勿直接转发到公网。停服后备份 `code/data/` 和 `code/apps/`，保留草稿、图片、工具数据和应用源码。
+服务默认只监听 `127.0.0.1:4178`。停服后备份 `code/data/` 和 `code/apps/`，保留草稿、图片、工具数据和应用源码。备份包含敏感数据，请妥善保管。
 
 旧版升级时，请先停服并备份原有的 `data/` 和 `apps/`。如需沿用原路径，可将 `JIMU_DATA` 和 `JIMU_APPS` 设为对应的绝对路径，再启动服务。
+
+## 后台登录
+
+首次启动或忘记密码时，在运行站点的电脑上执行 `npm --prefix code run admin:password`，按提示输入两次 15 至 256 个字符的密码。输入时终端不回显。使用自定义 `JIMU_DATA` 时，设置密码与启动服务要指向同一目录。
+
+打开[发布后台](http://127.0.0.1:4178/admin)，用固定账号 `admin` 登录。没有默认密码或网页注册入口。重设密码会立即注销所有设备，无需重启服务。
+
+```mermaid
+flowchart LR
+    accTitle: 积木后台与读者的访问权限
+    accDescr: 管理员登录后拿到会话凭据，服务端检查会话后才允许管理内容。读者可以直接访问已发布的内容和配图。
+    A("站长") -->|输入账号和密码| S("登录")
+    S -->|签发会话 Cookie| V{"会话有效？"}
+    V -->|是| M("后台、管理 API 和草稿配图")
+    V -->|否| S
+    R("读者") -->|匿名访问| P("已发布内容和配图")
+    M -->|发布| P
+    classDef guarded fill:#e3f2ea,stroke:#36745b,color:#133e2c
+    class M guarded
+```
+
+- 会话有效期为 12 小时。选择「退出登录」可立即注销当前会话。如果编辑时登录过期，重新登录后请再保存一次，刷新页面会丢失未保存的文字。
+- 同一服务在一分钟内累计 5 次登录失败会暂停登录，窗口结束后可重试。其他已登录设备可以继续使用。
+- `code/data/auth.sqlite` 保存密码的加盐 scrypt 哈希和会话令牌摘要。它与站点数据一样被 Git 忽略，博客导出也不会读取它。
+- 配图被已发布的 Markdown 正文引用时才对读者开放。撤回后，其他已发布文章仍引用的同一张图会继续公开。
 
 ## 写博客
 
@@ -107,7 +144,9 @@ flowchart TB
     class N app
 ```
 
-上线前需要给后台页面和管理 API 加上鉴权，适配 HTTPS 域名与请求来源校验，限制草稿配图和工具执行权限。代码与数据分目录部署，升级或回滚代码时保留数据，定期做异机备份和恢复演练。
+部署时在服务器上单独设置管理员密码，使用 `JIMU_ORIGIN=https://jimu.ink` 启动应用。Nginx 必须保留原始 Host，覆盖 `X-Forwarded-Proto` 为实际协议，并将 HTTP 请求重定向到 HTTPS。此模式只接受配置的 HTTPS 来源，并使用带 `Secure` 标记的会话 Cookie。本机直接访问时不设置 `JIMU_ORIGIN`。
+
+上线前还需检查已发布工具的后端调用权限和用量限制。代码与数据分目录部署，升级或回滚代码时保留数据，定期做异机备份和恢复演练。
 
 ### 第一期拍摄清单
 
@@ -121,4 +160,6 @@ flowchart TB
 
 ### 实现入口
 
-[本机 HTTP 服务](code/server.mjs#L24) · [草稿和发布版本](code/store.mjs#L139) · [前台渲染](code/site.js#L76) · [已发布博客](code/store.mjs#L36) · [Markdown 归档](code/export-blog.mjs) · [静态打包](code/build-blog.mjs#L46) · [发布回归测试](code/test/publish.test.mjs)
+[HTTP 服务](code/server.mjs#L26) · [密码和会话](code/auth.mjs) · [草稿和发布版本](code/store.mjs#L139) · [前台渲染](code/site.js#L76) · [已发布博客](code/store.mjs#L36) · [Markdown 归档](code/export-blog.mjs) · [静态打包](code/build-blog.mjs#L46) · [登录测试](code/test/auth.test.mjs) · [发布回归测试](code/test/publish.test.mjs)
+
+鉴权设计参考 [OWASP 密码存储指南](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)和[会话管理指南](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)。

@@ -5,6 +5,7 @@ const query = new URLSearchParams(location.search);
 const labels = {blog:'博客',tools:'工具'};
 let rows = [], filter='all', record, mode='html', source='', filename='', reloadApp=false;
 let dirty=false, busy=false, noticeTimer;
+const local=location.protocol==='http:';
 
 function notify(text, error=false) {
   clearTimeout(noticeTimer);
@@ -14,7 +15,27 @@ function notify(text, error=false) {
   el.hidden=false;
   noticeTimer=setTimeout(()=>{el.hidden=true},error?6000:2400);
 }
-function report(error) { notify(error.message || '操作失败',true) }
+function report(error) {
+  if(error.status!==401)return notify(error.message || '操作失败',true);
+  if(!dirty)return location.replace('/admin/login'+location.search);
+  if($('reader').open)$('reader').close();
+  if(!$('reauth').open)$('reauth').showModal();
+}
+$('reauth').oncancel=event=>event.preventDefault();
+$('discard').onclick=()=>{
+  if(!confirm('确定放弃本页未保存的修改？'))return;
+  dirty=false;
+  location.replace('/');
+};
+$('logout').onclick=async()=>{
+  if(busy || (dirty && !confirm('退出将放弃未保存的修改，确定退出？')))return;
+  lock(true);
+  try {
+    await request('/api/auth/logout',{});
+    dirty=false;
+    location.replace('/admin/login');
+  } catch(error) { lock(false); report(error) }
+};
 function status(post) {
   return !post.published ? '草稿' : post.changed ? '有修改' : '已发布';
 }
@@ -73,9 +94,9 @@ function saved(post) {
   record=post;
   dirty=reloadApp=false;
   $('live').hidden=!post.published;
-  $('publish').textContent=post.published?'更新发布':'发布到本机';
+  $('publish').textContent=post.published?'更新发布':local?'发布到本机':'发布';
   $('open-live').href=url(post);
-  $('status').textContent=post.changed?'草稿已保存，前台仍显示已发布版本':post.published?'已发布到本机':post.id?'草稿已保存':'⌘ S 保存草稿';
+  $('status').textContent=post.changed?'草稿已保存，前台仍显示已发布版本':post.published?'已发布':post.id?'草稿已保存':'⌘ S 保存草稿';
   $('count').textContent=post.body.trim().length+' 字符';
   if(post.id)history.replaceState(null,'','/admin?edit='+post.id);
 }
@@ -111,7 +132,7 @@ async function edit(post) {
 function lock(flag) {
   busy=flag;
   $('fields').disabled=flag;
-  for(const id of ['save','publish','preview','withdraw'])$(id).disabled=flag;
+  for(const id of ['save','publish','preview','withdraw','logout'])$(id).disabled=flag;
 }
 async function submit(action) {
   if(!record || busy)return;
@@ -146,7 +167,7 @@ async function submit(action) {
       Jimu.render($('draft'),post,true);
       $('reader').showModal();
       $('reader').scrollTop=0;
-    }else notify(action==='publish'?'已发布到本机，可查看前台':'草稿已保存');
+    }else notify(action==='publish'?'已发布，可查看前台':'草稿已保存');
   }catch(error){report(error)}
   finally{lock(false)}
 }
@@ -236,11 +257,24 @@ window.addEventListener('beforeunload',event=>{
 document.addEventListener('keydown',event=>{
   if(record && (event.metaKey||event.ctrlKey) && event.key.toLowerCase()==='s'){
     event.preventDefault();
-    if(!$('reader').open)submit('save');
+    if(!$('reader').open && !$('reauth').open)submit('save');
   }
 });
-window.addEventListener('pageshow',event=>{
-  if(event.persisted && !record)loadList().catch(report);
+window.addEventListener('pagehide',event=>{if(event.persisted)document.body.hidden=true});
+window.addEventListener('pageshow',async event=>{
+  if(!event.persisted)return;
+  try {
+    await request(api+'session');
+    if(!record)await loadList();
+    document.body.hidden=false;
+  }catch(error){
+    if(error.status===401 && !dirty)return report(error);
+    document.body.hidden=false;
+    report(error);
+  }
+});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && !busy)request(api+'session').catch(report);
 });
 async function init(){
   const id=query.get('edit'),kind=query.get('new');

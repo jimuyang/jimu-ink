@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/post.css">
   <link rel="stylesheet" href="/admin.css">
   <script src="/site.js" defer></script>
+  <script src="/login.js" defer></script>
   <script src="/admin.js" defer></script>
 </head>
 <body>
@@ -18,8 +19,9 @@
       </svg>积木<span>发布后台</span>
     </a>
     <div class="actions">
-      <span class="local">仅本机</span>
+      <span class="local">管理员</span>
       <a href="/" target="_blank" rel="noopener">查看前台 ↗</a>
+      <button id="logout" type="button">退出登录</button>
     </div>
   </header>
   <main>
@@ -125,5 +127,17 @@
     <div id="draft"></div>
   </dialog>
   <div id="toast" role="status" hidden></div>
+  <dialog id="reauth" aria-labelledby="reauth-title">
+    <form id="login" method="post">
+      <h2 id="reauth-title">请重新登录</h2>
+      <p>未保存的内容仍在本页。登录后请再保存一次。</p>
+      <input type="hidden" name="username" value="admin" autocomplete="username">
+      <label for="password">管理员密码</label>
+      <input id="password" type="password" name="password" autocomplete="current-password" required autofocus>
+      <p role="alert" id="login-error" hidden></p>
+      <button class="btn black" type="submit">登录</button>
+      <button type="button" id="discard">放弃未保存的修改并离开</button>
+    </form>
+  </dialog>
 </body>
 </html>

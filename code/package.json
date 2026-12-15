@@ -5,6 +5,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "start": "node server.mjs",
+    "admin:password": "node admin-password.mjs",
     "build:blog": "node build-blog.mjs",
     "export:blog": "node export-blog.mjs",
     "test": "node --test"

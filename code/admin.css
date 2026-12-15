@@ -77,6 +77,25 @@ dialog{padding:0;width:min(916px,94%);border:none;border-radius:13px;max-height:
 dialog::backdrop{background:#12161c63}
 .reader-bar{padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:white;z-index:1}
 #draft{padding:0 clamp(18px,4vw,42px)}
+.signin main,#reauth{width:min(100%,348px);margin:auto}
+.signin main{padding-top:clamp(60px,14vh,148px)}
+.signin h1{margin-bottom:30px}
+.signin[data-ready=true] #setup,.signin[data-ready=false] #login{display:none}
+#setup p,#reauth p{color:var(--muted);line-height:1.8}
+#setup code{display:block;font-size:13px;overflow-wrap:anywhere;background:#f6f7f7;padding:12px 10px;border-radius:6px}
+#login label{display:block;font-size:14px;font-weight:500;margin:18px 0 6px}
+#login input{height:44px;padding:0 12px;font-size:16px;border:1px solid #d9dbde;border-radius:8px;width:100%}
+.password-row{position:relative}
+#login .password-row input{padding-right:60px}
+#reveal{position:absolute;right:0;top:0;height:100%;padding:0 14px;color:#555b61;font-size:13px}
+#login #login-error{color:#992d23;margin:12px 0 0;font-size:13px}
+#login .btn,#setup .btn{width:100%;min-height:44px;margin-top:24px;font-size:15px}
+#reauth{border-radius:0;padding:12px}
+#reauth h2{margin:0;font-size:22px}
+#reauth::backdrop{background:#fff}
+#discard{display:block;margin:18px auto 0;color:var(--muted);font-size:13px}
+#logout{color:#585c60}
+#logout:hover,#discard:hover,.signin header>a:last-child:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:640px) {
   body{width:90%}
   header{height:64px}

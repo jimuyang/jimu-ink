@@ -1,8 +1,8 @@
 node_modules/
 data/
 dist/
-apps/*
-!apps/.gitkeep
+**/apps/*
+!code/apps/.gitkeep
 .env*
 *.log
 .DS_Store

@@ -25,7 +25,7 @@ function directory(path) {
   if (!lstatSync(path).isDirectory()) throw new Error('导出路径必须是普通目录');
 }
 
-export function exportBlog({data=join(root,'data'), output=join(root,'blog')}={}) {
+export function exportBlog({data=join(root,'data'), output=join(root,'..','blog')}={}) {
   const posts = publishedBlogs(data,{source:true});
   const images = blogImages(posts);
   const files = new Map();

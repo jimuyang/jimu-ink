@@ -85,15 +85,15 @@ git status --short --untracked-files=all -- blog/
 
 ## 部署计划
 
-计划在同一台服务器上部署前台、后台和 API。Caddy 负责 HTTPS，Node.js 监听回环地址。管理员登录后可以直接发布、更新和撤回文章，读者请求只读取已发布版本。发文章无需重新部署代码。
+积木计划在同一台服务器上部署前台、后台和 API。Nginx 接收 `jimu.ink` 的 HTTPS 请求，转发到同机的 Node.js 服务（`127.0.0.1:4178`）。管理员登录 `/admin` 后可以直接发布、更新和撤回文章，读者只能看到已发布版本。发文章无需重新部署代码。
 
 ```mermaid
 flowchart TB
     accTitle: 积木首版云端部署计划
-    accDescr: 读者和管理员经 HTTPS 访问同一台服务器。管理员通过身份验证后才能管理文章。应用写入持久化数据目录，只有已发布的博客可以导出到公开仓库。
-    U("读者") -->|浏览| C("Caddy · HTTPS")
-    A("站长") -->|登录后台| C
-    C -->|转发请求| N("Node.js · 前台、后台和 API")
+    accDescr: Nginx 将读者和管理员的 HTTPS 请求转发给同机的 Node.js 服务。管理员通过身份验证后才能管理文章。数据保存在 SQLite 和持久化图片目录。
+    U("读者") -->|浏览| P("Nginx · jimu.ink · HTTPS")
+    A("站长") -->|登录后台| P
+    P -->|转发请求| N("Node.js · 前台、后台和 API")
     N -->|验证管理员后写入| DB[("SQLite")]
     N -->|读写配图| IMG("持久化图片目录")
     DB -->|查询发布版| N

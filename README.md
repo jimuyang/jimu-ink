@@ -10,12 +10,14 @@
 
 ## 阶段版本
 
-每个阶段验收通过后，把代码和对应的 Git 标签一起推送到仓库。已有标签固定在原提交，后续修改进入新版本。
+**第一阶段（进行中）· 单台服务器直接部署代码。** 目标是在一台服务器上运行前台、发布后台、API 和 SQLite。关掉开发电脑后，读者仍能访问 `jimu.ink`，站长仍能登录后台发布内容。具体步骤见[部署计划](#部署计划)。
 
-| 阶段 | 代码 | 可以验证的功能 |
+阶段按部署架构划分。每个阶段验收通过后，推送对应的代码和阶段标签。以下两个旧标签都保留在原提交，记录第一阶段内的开发进度。
+
+| 开发进度 | 代码快照 | 可以验证的功能 |
 | --- | --- | --- |
-| 01 · 本机个人站 | [stage-01-local-site](https://github.com/jimuyang/jimu-ink/tree/stage-01-local-site) | 本机写作、发布工具、导出博客。该版没有登录保护，只在本机试用。 |
-| 02 · 后台鉴权 | [stage-02-admin-auth](https://github.com/jimuyang/jimu-ink/tree/stage-02-admin-auth) | 管理员登录、退出、会话失效、草稿与图片访问控制。 |
+| 本机个人站 | [`0ce0209`](https://github.com/jimuyang/jimu-ink/tree/stage-01-local-site) | 本机写作、发布工具、导出博客。该版没有登录保护，只在本机试用。 |
+| 后台鉴权 | [`09aa864`](https://github.com/jimuyang/jimu-ink/tree/stage-02-admin-auth) | 管理员登录、退出、会话失效、草稿与图片访问控制。 |
 
 可以单独下载任一标签的源码。复现旧版时请在新目录里使用空数据库，避免旧版后台读取日常站点的数据。
 
@@ -38,9 +40,15 @@ npm --prefix code start
 
 ## 后台登录
 
-首次启动或忘记密码时，在运行站点的电脑上执行 `npm --prefix code run admin:password`，按提示输入两次 15 至 256 个字符的密码。输入时终端不回显。使用自定义 `JIMU_DATA` 时，设置密码与启动服务要指向同一目录。
+首次设置或重设密码时，在运行站点的机器上进入仓库根目录，用运行站点的账号执行以下命令。
 
-打开[发布后台](http://127.0.0.1:4178/admin)，用固定账号 `admin` 登录。没有默认密码或网页注册入口。重设密码会立即注销所有设备，无需重启服务。
+```sh
+npm --prefix code run admin:password
+```
+
+按提示输入两次相同的密码，长度为 15 至 256 个字符。输入时终端不显示字符。本机和服务器各自设置密码。使用自定义 `JIMU_DATA` 时，设置密码与启动服务要指向同一目录。
+
+打开[本机发布后台](http://127.0.0.1:4178/admin)，用固定账号 `admin` 登录。如果页面仍显示设置提示，点「已设置，刷新登录」。没有默认密码或网页注册入口。重设密码会立即注销所有设备，无需重启服务。
 
 ```mermaid
 flowchart LR
@@ -128,18 +136,21 @@ git status --short --untracked-files=all -- blog/
 
 ## 部署计划
 
-积木计划在同一台服务器上部署前台、后台和 API。Nginx 接收 `jimu.ink` 的 HTTPS 请求，转发到同机的 Node.js 服务（`127.0.0.1:4178`）。管理员登录 `/admin` 后可以直接发布、更新和撤回文章，读者只能看到已发布版本。发文章无需重新部署代码。
+第一阶段直接在服务器上拉取仓库代码，在仓库根目录执行 `npm --prefix code ci` 安装依赖，配置好数据目录、管理员密码和站点域名后，用 `npm --prefix code start` 启动 Node.js。前台、后台和 API 共用一个进程。
+
+Nginx 接收 `jimu.ink` 的 HTTPS 请求，转发到同机的 Node.js 服务（`127.0.0.1:4178`）。管理员登录 `/admin` 后可以直接发布、更新和撤回文章，读者只能看到已发布版本。发文章无需重新部署代码。
 
 ```mermaid
 flowchart TB
-    accTitle: 积木首版云端部署计划
+    accTitle: 积木第一阶段单服务器部署
     accDescr: Nginx 将读者和管理员的 HTTPS 请求转发给同机的 Node.js 服务。管理员通过身份验证后才能管理文章。数据保存在 SQLite 和持久化图片目录。
-    U("读者") -->|浏览| P("Nginx · jimu.ink · HTTPS")
+    subgraph server["单台服务器"]
+        P("Nginx · jimu.ink · HTTPS") -->|转发请求| N("Node.js · 前台、后台和 API")
+        N -->|读写内容和登录状态| DB[("SQLite")]
+        N -->|读写配图| IMG("持久化图片目录")
+    end
+    U("读者") -->|浏览| P
     A("站长") -->|登录后台| P
-    P -->|转发请求| N("Node.js · 前台、后台和 API")
-    N -->|验证管理员后写入| DB[("SQLite")]
-    N -->|读写配图| IMG("持久化图片目录")
-    DB -->|查询发布版| N
     classDef app fill:#e3f2ea,stroke:#36745b,color:#133e2c
     class N app
 ```

@@ -118,11 +118,11 @@ const Jimu = (() => {
         panel.append(back,container);
         render(container,post);
       } else {
-        const list=await request('/api/entries');
+        const list=await request(kind==='tools'?'/api/entries?section=tools':'/api/entries');
         if(ticket!==generation)return;
         for(const post of list.filter(p=>p.kind===kind)){
           const row=node('a',undefined,'entry');
-          row.href=url(post);
+          row.href=post.internal||url(post);
           const info=node('div');
           info.append(node('strong',post.title));
           if(post.summary)info.append(node('p',post.summary));

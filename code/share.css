@@ -1,0 +1,37 @@
+main{max-width:720px;margin:auto;padding-top:54px}
+.heading{align-items:flex-end;gap:14px}
+.heading>div{min-width:0;flex:1}
+h1,h2,.filename{overflow-wrap:anywhere}
+h2{margin:8px 0 24px;font-size:21px;text-align:center}
+#back,#cancel,footer,#usage,small{color:var(--muted);font-size:13px}
+#back{margin-bottom:12px}
+#back:hover,#cancel:hover,header .actions a:hover{text-decoration:underline;text-underline-offset:4px}
+#access{max-width:320px;margin:52px auto}
+.folder-icon{color:var(--green);text-align:center}
+#access label{display:block;font-weight:500}
+#access input{width:100%;margin:7px 0 18px;border:1px solid #dcdfe0;border-radius:8px;padding:10px 13px;font-size:16px;font-weight:400}
+#access .digits{letter-spacing:.66em;text-indent:.66em;text-align:center;font:22px/1.15 ui-monospace,monospace}
+#submit{width:100%;min-height:44px;margin-top:5px}
+#cancel{display:block;margin:16px auto 0}
+#message,footer{text-align:center}
+#message{margin:18px 0;color:var(--green);overflow-wrap:anywhere}
+#message.error{color:#a13927}
+footer{margin-top:48px}
+#drop{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;width:100%;padding:30px 10px;border:1px dashed #c6cfca;border-radius:12px;background:#fafbf9}
+#drop svg{margin-bottom:6px}
+#drop strong,#drop svg,.file-action{color:var(--green)}
+#drop:hover,#drop.over{background:#f1f7f3;border-color:var(--green)}
+#usage{margin:18px 0 4px}
+.item{border-bottom:1px solid var(--line);padding:16px 0;display:flex;align-items:center;gap:14px;text-align:left;width:100%}
+.item .filename{display:block;flex:1;font-size:15px;font-weight:550}
+.item small{display:block;margin-top:3px;font-weight:400}
+.item:hover .filename{text-decoration:underline;text-underline-offset:4px}
+.item::before{content:'';width:16px;height:20px;border:1.5px solid #747d78;border-radius:3px;background:linear-gradient(#9baaa1,#9baaa1) 3px 6px / 9px 1px no-repeat,linear-gradient(#9baaa1,#9baaa1) 3px 10px / 6px 1px no-repeat}
+.directory::before{width:21px;height:15px;background:#eff6f1;border-color:#477460;box-shadow:-2px -5px 0 -3px #477460}
+@media(max-width:540px){
+  main{padding-top:32px}
+  #access{margin:36px auto}
+  .desktop{display:none}
+  .heading{flex-wrap:nowrap}
+  .item{gap:10px}
+}

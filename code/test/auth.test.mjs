@@ -58,7 +58,9 @@ test('initial setup is local only, password CLI enables the editor without a ser
   const cli=input=>spawnSync(process.execPath,[join(import.meta.dirname,'..','admin-password.mjs')],{
     env:{...process.env,JIMU_DATA:data},input,encoding:'utf8'
   });
-  assert.notEqual(cli('short').status,0);
+  assert.notEqual(cli('  ').status,0);
+  assert.equal(cli('1234').status,0);
+  assert.equal((await login({username:'admin',password:'1234'})).status,200);
   const setup=cli(secret+'\n');
   assert.equal(setup.status,0);
   assert(!(setup.stdout+setup.stderr).includes(secret));

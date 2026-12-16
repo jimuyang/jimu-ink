@@ -8,7 +8,7 @@ const derive = promisify(scrypt);
 const lifetime = 12 * 60 * 60;
 const windowMs = 60_000;
 const digest = token => createHash('sha256').update(token).digest('hex');
-const hashPassword = (password,salt) => derive(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
+export const hashPassword = (password,salt) => derive(password,salt,64,{N:32768,r:8,p:3,maxmem:64*1024*1024});
 
 function openDatabase(data) {
   mkdirSync(data,{recursive:true,mode:0o700});
@@ -24,9 +24,8 @@ function openDatabase(data) {
 }
 
 export async function setPassword(data,password) {
-  if(typeof password!=='string' || [...password].length<15 || [...password].length>256 || !password.trim()) {
-    throw new Error('密码须为 15 至 256 个字符，不能全为空白');
-  }
+  if(typeof password!=='string' || !password.trim())throw new Error('密码不能为空');
+  if(Buffer.byteLength(password)>1024)throw new Error('密码输入过长');
   const salt=randomBytes(16);
   const hash=await hashPassword(password,salt);
   const db=openDatabase(data);
@@ -63,7 +62,7 @@ export function openAuth(data,{secure=false,now=Date.now}={}) {
     }
     pending=true;
     try {
-      const valid=typeof password==='string' && [...password].length<=256;
+      const valid=typeof password==='string' && Buffer.byteLength(password)<=1024;
       const hash=await hashPassword(valid?password:'',admin.salt);
       if(!timingSafeEqual(hash,admin.hash) || !valid || username!=='admin') {
         failures++;
@@ -89,10 +88,11 @@ export function openAuth(data,{secure=false,now=Date.now}={}) {
 
   return {
     configured:()=>!!credentials.get(),
-    signedIn(req) {
+    currentSession(req) {
       const id=sessionId(req);
-      return !!id && !!session.get(id,now());
+      return id && session.get(id,now()) ? id : null;
     },
+    signedIn(req) { return !!this.currentSession(req) },
     login, logout, close:()=>db.close()
   };
 }

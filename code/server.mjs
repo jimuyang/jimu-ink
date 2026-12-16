@@ -4,12 +4,14 @@ import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openStore, check, maxFile } from './store.mjs';
 import { openAuth } from './auth.mjs';
+import { openShares, shareLimit } from './shares.mjs';
 
 const root = import.meta.dirname;
 const pages = new Map([
   ['/','index.html'], ['/index.html','index.html'], ['/admin','admin.html'], ['/admin/','admin.html'],
   ['/admin.js','admin.js'], ['/admin.css','admin.css'], ['/site.js','site.js'], ['/post.css','post.css'],
-  ['/admin/login','login.html'], ['/login.js','login.js']
+  ['/admin/login','login.html'], ['/login.js','login.js'],
+  ['/admin/share','share.html'], ['/share.js','share.js'], ['/share.css','share.css']
 ]);
 const types = {html:'text/html',css:'text/css',js:'text/javascript'};
 async function content(req, limit) {
@@ -30,6 +32,7 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
   }
   const store=openStore(data,apps);
   const auth=openAuth(data,{secure:!!external,now});
+  const shares=openShares(data,{now});
   const server=createServer(async (req,res)=>{
     const send = (status,type,body) => {
       res.writeHead(status,{'Content-Type':type,'Content-Length':Buffer.byteLength(body)});
@@ -52,10 +55,19 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
       const {pathname:path,search}=new URL(req.url,origin);
       if(req.method==='GET' && pages.has(path)){
         const name=pages.get(path);
+        if(name==='share.html' && !auth.signedIn(req)) {
+          res.writeHead(303,{Location:'/admin/login?next=share'});
+          return res.end();
+        }
+        if(name.startsWith('share.')) {
+          check(auth.signedIn(req),'请先登录',401);
+          res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; form-action 'none'; object-src 'none'; base-uri 'none'");
+        }
         if(name==='admin.html' || name==='login.html') {
           const signedIn=auth.signedIn(req);
           if((name==='admin.html')!==signedIn) {
-            res.writeHead(303,{Location:(signedIn?'/admin':'/admin/login')+search});
+            const location=signedIn && search==='?next=share'?'/admin/share':(signedIn?'/admin':'/admin/login')+search;
+            res.writeHead(303,{Location:location});
             return res.end();
           }
           if(!signedIn) {
@@ -77,22 +89,49 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
       check(req.headers['x-jimu']==='1' && (!req.headers.origin || req.headers.origin===origin),'请求来源无效',403);
       const isEditor=path.startsWith('/api/admin/');
       const authorize=()=>{
-        if(isEditor)check(auth.signedIn(req),'登录已过期，请重新登录',401);
+        if(!isEditor)return;
+        const session=auth.currentSession(req);
+        check(session,'登录已过期，请重新登录',401);
+        return session;
       };
-      authorize();
+      const session=authorize();
+      const directories=path==='/api/admin/shares';
+      const share=path.match(/^\/api\/admin\/shares\/([a-f0-9]{32})\/(unlock|lock|files)(?:\/([a-f0-9]{32}))?$/);
+      if(share && share[3])check(share[2]==='files','文件不存在',404);
       const target=path.match(/^\/api\/(?:admin\/)?entries\/([a-f0-9]{16})(\/call)?$/);
       if(req.method==='GET'){
+        if(directories)return json(shares.directories());
+        if(share?.[2]==='files'){
+          shares.authorize(share[1],session);
+          if(!share[3])return json(shares.list(share[1]));
+          const {name,bytes}=shares.download(share[1],share[3]);
+          res.setHeader('Content-Disposition',"attachment; filename*=UTF-8''"+encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16)));
+          res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");
+          return send(200,'application/octet-stream',bytes);
+        }
         if(path==='/api/admin/session') return json({username:'admin'});
-        if(path==='/api/entries') return json(store.list());
+        if(path==='/api/entries'){
+          const entries=store.list();
+          if(search==='?section=tools' && auth.signedIn(req)){
+            entries.unshift({kind:'tools',title:'共享文件',summary:'仅自己可用',internal:'/admin/share'});
+          }
+          return json(entries);
+        }
         if(path==='/api/admin/entries') return json(store.list(true));
         if(path==='/api/admin/apps') return json(store.appNames());
         if(target && !target[2]) return json(store.read(target[1],isEditor));
       }
       if(req.method==='POST'){
         check(req.headers.origin===origin,'请求来源无效',403);
+        if(share?.[2]==='files' && !share[3]){
+          shares.authorize(share[1],session);
+          const bytes=await content(req,shareLimit);
+          shares.authorize(share[1],authorize());
+          return json(shares.upload(share[1],req.headers['x-file-name'],bytes),201);
+        }
         const upload=path==='/api/admin/images';
         if(!upload)check(req.headers['content-type']?.split(';')[0]==='application/json','需要 JSON 请求');
-        const limit=upload ? maxFile : path.startsWith('/api/auth/') ? 4096 : target ? 1024*1024 : 20*1024*1024;
+        const limit=upload ? maxFile : directories || share || path.startsWith('/api/auth/') ? 4096 : target ? 1024*1024 : 20*1024*1024;
         const raw=await content(req,limit);
         // An upload can outlive the session that started it.
         authorize();
@@ -100,6 +139,9 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
         let input;
         try{ input=JSON.parse(raw.toString('utf8')) }catch{ check(false,'请求格式有误') }
         check(input && typeof input==='object' && !Array.isArray(input),'请求格式有误');
+        if(directories)return json(await shares.create(input,authorize),201);
+        if(share?.[2]==='unlock')return json(await shares.unlock(share[1],input,res,authorize));
+        if(share?.[2]==='lock')return json(shares.lock(share[1],session));
         if(path==='/api/auth/login'){
           check(await auth.login(req,res,input),'账号或密码错误',401);
           return json({username:'admin'});
@@ -121,6 +163,7 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
   });
   server.on('close',store.close);
   server.on('close',auth.close);
+  server.on('close',shares.close);
   return server;
 }
 

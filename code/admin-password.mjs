@@ -10,7 +10,7 @@ async function readPassword() {
     let text='';
     for await (const chunk of input) {
       text+=chunk;
-      if(text.length>1024)throw new Error('密码过长');
+      if(text.length>1026)throw new Error('密码过长');
     }
     return text.replace(/\r?\n$/,'');
   }
@@ -18,7 +18,7 @@ async function readPassword() {
   const rl=createInterface({input,output,terminal:true,historySize:0});
   rl.on('SIGINT',()=>rl.close());
   try {
-    process.stderr.write('设置 admin 密码（15 至 256 个字符，输入不显示）\n新密码：');
+    process.stderr.write('设置 admin 密码（输入不显示）\n新密码：');
     const password=await rl.question('');
     process.stderr.write('\n再输一次：');
     if(password!==await rl.question('')) throw new Error('两次密码不一致');

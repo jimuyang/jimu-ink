@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>共享文件 · 积木</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/share.css">
+  <script src="/site.js" defer></script>
+  <script src="/share.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="currentColor" aria-hidden="true">
+        <path d="M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z"/>
+      </svg>积木<span>共享文件</span>
+    </a>
+    <div class="actions"><a href="/admin">返回后台</a><button id="logout">退出登录</button></div>
+  </header>
+  <main>
+    <div class="heading">
+      <div><button id="back" hidden>← 所有目录</button><h1 id="title">我的目录</h1></div>
+      <button class="btn black" id="add" hidden>＋ 新建目录</button>
+      <button class="btn" id="lock" hidden>锁定目录</button>
+    </div>
+    <form id="access" hidden method="post">
+      <div class="folder-icon" aria-hidden="true">
+        <svg width="50" height="44" viewBox="0 0 50 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M4 13V8a3 3 0 0 1 3-3h12l5 5h18a3 3 0 0 1 3 3v22H4z" fill="#d9e9df"/>
+          <rect x="3" y="14" width="44" height="25" rx="3" fill="#f0f6f2"/>
+          <path d="M22 26v-2a3 3 0 0 1 6 0v2"/><rect x="20" y="26" width="10" height="7" rx="1.5" fill="#fff"/>
+        </svg>
+      </div>
+      <h2 id="prompt">新建目录</h2>
+      <label id="name-field">目录名称<input id="folder" maxlength="60" placeholder="例如，视频素材" autocomplete="off" required></label>
+      <label for="pin" id="pin-label">设置 4 位数字密码</label>
+      <input id="pin" class="digits" type="password" minlength="4" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" autocomplete="off" placeholder="••••" required>
+      <button class="btn black" id="submit" type="submit">创建并进入</button>
+      <button type="button" id="cancel" hidden>取消</button>
+    </form>
+    <div id="upload" hidden>
+      <button id="drop" type="button">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M12 15V4M7 9l5-5 5 5"/>
+        </svg>
+        <span><strong>选择文件</strong><span class="desktop"> 或拖到这里</span></span>
+        <small>每个文件最大 20 MB</small>
+      </button>
+      <input type="file" id="picker" multiple hidden>
+      <p id="usage"></p>
+    </div>
+    <p role="status" id="message" hidden></p>
+    <div id="items"></div>
+    <footer>仅自己可用 · 每个目录单独设密码</footer>
+  </main>
+</body>
+</html>

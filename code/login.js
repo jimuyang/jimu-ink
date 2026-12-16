@@ -20,7 +20,7 @@
     try{
       await Jimu.request('/api/auth/login',{username,password:password.value});
       if(dialog)dialog.close();
-      else location.replace('/admin'+location.search);
+      else location.replace(location.search==='?next=share'?'/admin/share':'/admin'+location.search);
     }catch(e){
       error.textContent=e.message||'登录失败，请稍后再试';
       error.hidden=false;

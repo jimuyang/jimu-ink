@@ -14,6 +14,7 @@ const pages = new Map([
   ['/admin/share','share.html'], ['/share.js','share.js'], ['/share.css','share.css']
 ]);
 const types = {html:'text/html',css:'text/css',js:'text/javascript'};
+const icpNumber = /^\p{Script=Han}ICP备\d{6,12}号(?:-\d{1,3})?$/u;
 async function content(req, limit) {
   check(Number(req.headers['content-length']||0)<=limit,'文件太大',413);
   const chunks=[];
@@ -25,11 +26,14 @@ async function content(req, limit) {
   }
   return Buffer.concat(chunks);
 }
-export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin:publicOrigin,now}={}) {
+export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin:publicOrigin,icp,now}={}) {
   const external=publicOrigin ? new URL(publicOrigin) : null;
   if(external && (external.protocol!=='https:' || external.origin!==publicOrigin)) {
     throw new Error('JIMU_ORIGIN 必须是完整的 HTTPS 来源，例如 https://jimu.ink');
   }
+  if(icp && !icpNumber.test(icp)) throw new Error('JIMU_ICP 必须是网站备案号，例如 京ICP备00000000号-1');
+  // The number pattern admits no markup, so it goes into the page unescaped.
+  const footer=icp ? `<footer><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">${icp}</a></footer>` : '';
   const store=openStore(data,apps);
   const auth=openAuth(data,{secure:!!external,now});
   const shares=openShares(data,{now});
@@ -77,6 +81,10 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
           }
         }
         if(name==='admin.js')check(auth.signedIn(req),'请先登录',401);
+        if(name==='index.html') {
+          const html=await readFile(join(root,name),'utf8');
+          return send(200,'text/html; charset=utf-8',html.replace('<!-- icp -->',()=>footer));
+        }
         return send(200,types[name.split('.').at(-1)]+'; charset=utf-8',await readFile(join(root,name)));
       }
       const image=path.match(/^\/images\/([0-9a-f]{64}\.(png|jpeg|gif|webp))$/);
@@ -169,7 +177,7 @@ export function createSite({data=join(root,'data'),apps=join(root,'apps'),origin
 
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   process.umask(0o077);
-  const server=createSite({data:process.env.JIMU_DATA,apps:process.env.JIMU_APPS,origin:process.env.JIMU_ORIGIN});
+  const server=createSite({data:process.env.JIMU_DATA,apps:process.env.JIMU_APPS,origin:process.env.JIMU_ORIGIN,icp:process.env.JIMU_ICP?.trim()});
   server.listen(Number(process.env.PORT||4178),'127.0.0.1',()=>{
     const url=process.env.JIMU_ORIGIN || 'http://127.0.0.1:'+server.address().port;
     console.log('积木  '+url+'/');

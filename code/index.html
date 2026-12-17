@@ -8,6 +8,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='5' fill='white'/%3E%3Cpath fill='%231a1b1c' d='M14 1 2 19h12zM17 7v12h9zM1 22h26l-4 4H5z'/%3E%3C/svg%3E">
   <style>
     body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      min-height: 100svh;
       width: 87%;
       max-width: 928px;
       margin: 0 auto;
@@ -15,6 +19,17 @@
       color: #1a1b1c;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
     }
+    main { flex: 1 0 auto; }
+    footer {
+      padding: 32px 0 28px;
+      text-align: center;
+      font-size: 12px;
+    }
+    footer a {
+      color: #8a8b8e;
+      text-decoration: none;
+    }
+    footer a:hover { color: #17191b; }
     header, .brand, nav {
       display: flex;
       align-items: center;
@@ -97,6 +112,7 @@
     <section role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" hidden></section>
     <section role="tabpanel" id="panel-business" aria-labelledby="tab-business" hidden></section>
   </main>
+  <!-- icp -->
   <script src="site.js"></script>
   <script>
     const tabs = Array.from(document.querySelectorAll('[role="tab"]'));

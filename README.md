@@ -185,6 +185,8 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14178:127.0.0.1:14178 "$JIMU_HOS
 
 Nginx 必须保留原始 Host，覆盖 `X-Forwarded-Proto` 为实际协议，并将 HTTP 请求重定向到 HTTPS。此模式只接受配置的 HTTPS 来源，并使用带 `Secure` 标记的会话 Cookie。本机直接访问时不设置 `JIMU_ORIGIN`。
 
+备案通过后，在 `/etc/jimu-ink.env` 再加一行网站备案号，例如 `JIMU_ICP=京ICP备00000000号-1`，然后重启 `jimu-ink.service`。首页底部会居中显示备案号，并链接到[工信部备案系统](https://beian.miit.gov.cn/)。不设置时不显示，格式不对时服务拒绝启动。
+
 上线前还需检查已发布工具的后端调用权限和用量限制。代码与数据分目录部署，升级或回滚代码时保留数据，定期做异机备份和恢复演练。
 
 ### 第一期拍摄清单

@@ -206,3 +206,19 @@ test('Git export follows live Markdown and referenced images, even with a newer 
   assert.deepEqual(archive().stale.sort(),[doc,image.url.slice(1)].sort());
   assert.match(readFileSync(file,'utf8'),/Revised/);
 });
+test('homepage footer shows the ICP filing number only when configured',async t=>{
+  assert.throws(()=>createSite({icp:'<b>京ICP备00000000号</b>'}),/JIMU_ICP/);
+  async function home(icp) {
+    const dir=mkdtempSync(join(tmpdir(),'jimu-test-'));
+    const server=createSite({data:join(dir,'data'),apps:join(dir,'apps'),icp});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    t.after(async()=>{ server.close(); await once(server,'close'); rmSync(dir,{recursive:true,force:true}) });
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/');
+    assert.equal(response.status,200);
+    return response.text();
+  }
+  const html=await home('京ICP备00000000号-1');
+  assert.ok(html.includes('<footer><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">京ICP备00000000号-1</a></footer>'));
+  assert.doesNotMatch(await home(),/<footer|beian|<!-- icp -->/);
+});

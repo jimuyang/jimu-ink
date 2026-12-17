@@ -1,0 +1,9 @@
+# Site data, local apps, builds and secrets never go into the image.
+node_modules
+data
+apps
+dist
+**/*.sqlite*
+**/.env*
+**/.npmrc
+**/*.log

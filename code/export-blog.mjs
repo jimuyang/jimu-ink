@@ -25,8 +25,8 @@ function directory(path) {
   if (!lstatSync(path).isDirectory()) throw new Error('导出路径必须是普通目录');
 }
 
-export function exportBlog({data=join(root,'data'), output=join(root,'..','blog')}={}) {
-  const posts = publishedBlogs(data,{source:true});
+export async function exportBlog({db, data=join(root,'data'), output=join(root,'..','blog')}={}) {
+  const posts = await publishedBlogs(db,{source:true});
   const images = blogImages(posts);
   const files = new Map();
   for (const post of posts) {
@@ -61,7 +61,7 @@ export function exportBlog({data=join(root,'data'), output=join(root,'..','blog'
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
-  const {count,images,stale} = exportBlog({data:process.env.JIMU_DATA});
+  const {count,images,stale} = await exportBlog({db:process.env.JIMU_DB,data:process.env.JIMU_DATA});
   console.log(`已导出 ${count} 篇博客、${images} 张配图到 blog/。未提交或推送。`);
   if (stale.length) {
     console.error('以下旧文件不在本次发布清单内，请在提交前核对并处理：');

@@ -9,16 +9,18 @@ import {createSite} from '../server.mjs';
 import {buildBlog} from '../build-blog.mjs';
 import {exportBlog} from '../export-blog.mjs';
 import {setPassword} from '../auth.mjs';
+import {database} from './database.mjs';
 
 async function site(t) {
+  const db=await database(t);
   const dir=mkdtempSync(join(tmpdir(),'jimu-test-'));
   const apps=join(dir,'apps');
   const data=join(dir,'data');
   const password=randomBytes(24).toString('hex');
-  await setPassword(data,password);
+  await setPassword(db,password);
   let server,origin,cookie;
   async function start() {
-    server=createSite({data,apps});
+    server=await createSite({db,data,apps});
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
     origin='http://127.0.0.1:'+server.address().port;
@@ -47,7 +49,7 @@ async function site(t) {
     return result;
   }
   const blog=join(dir,'blog');
-  return {apps,origin,api,blog,cookie,archive:()=>exportBlog({data,output:blog}),build:()=>buildBlog({data,output:join(dir,'dist')}),
+  return {apps,origin,api,blog,cookie,archive:()=>exportBlog({db,data,output:blog}),build:()=>buildBlog({db,data,output:join(dir,'dist')}),
     restart:async()=>{await stop();await start()}};
 }
 
@@ -68,6 +70,7 @@ test('blog: markdown, preview, revision conflict, restart, withdraw and republis
   await restart();
   assert.equal((await api('entries'))[0].title,'第一篇');
   assert.equal((await api(path)).markup,draft.markup);
+  assert.equal((await api(path)).published,live.published);
   assert.equal((await api('admin/'+path)).title,'新标题');
   const update=await api('admin/save',{...v2,action:'publish'});
   assert.equal((await api(path)).title,'新标题');
@@ -150,7 +153,7 @@ test('each static release includes only live blog pages and their images',async 
   const draft=await api('admin/save',{...live,action:'draft',title:'新标题',body:`![草稿](${other.url})`});
   await api('admin/save',{kind:'blog',action:'draft',title:'另一篇草稿'});
   await api('admin/save',{kind:'tools',action:'publish',title:'本机工具',mode:'html',html:'LOCAL'});
-  const first=build();
+  const first=await build();
   assert.equal(first.count,1);
   assert.equal(first.images,1);
   const files=readdirSync(first.directory,{recursive:true}).sort();
@@ -165,7 +168,7 @@ test('each static release includes only live blog pages and their images',async 
   assert(page.includes(image.url));
   assert.doesNotMatch(home+page,/新标题|草稿|本机工具|\/api\/|site\.js|<script>no/);
   await api('admin/withdraw',draft);
-  const next=build();
+  const next=await build();
   assert.notEqual(first.directory,next.directory);
   assert.deepEqual(readdirSync(next.directory).sort(),['index.html','post.css']);
   assert.equal(readFileSync(join(first.directory,'index.html'),'utf8'),home);
@@ -176,7 +179,7 @@ test('Markdown source keeps indentation and unresolved images block export',asyn
   const post=await api('admin/save',{kind:'blog',action:'publish',title:'导入',body});
   assert.equal(post.body,body);
   assert.match(post.markup,/<pre><code>first line/);
-  assert.throws(build,/插入图片/);
+  await assert.rejects(build(),/插入图片/);
 });
 
 test('Git export follows live Markdown and referenced images, even with a newer draft',async t=>{
@@ -188,7 +191,7 @@ test('Git export follows live Markdown and referenced images, even with a newer 
   const draft=await api('admin/save',{...post,title:'Private title',body:`![private](${unused.url})`,action:'draft'});
   await api('admin/save',{kind:'blog',title:'Private article',action:'draft'});
   await api('admin/save',{kind:'tools',mode:'html',title:'Tool',html:'<p>Private</p>',action:'publish'});
-  assert.deepEqual(archive(),{count:1,images:1,stale:[]});
+  assert.deepEqual(await archive(),{count:1,images:1,stale:[]});
   const doc=post.id+'.md',file=join(blog,doc);
   const list=readdirSync(blog,{recursive:true}).sort();
   assert.deepEqual(list,[doc,'images',image.url.slice(1)].sort());
@@ -198,19 +201,19 @@ test('Git export follows live Markdown and referenced images, even with a newer 
   assert.doesNotMatch(text,/Private|private/);
   assert.equal(readFileSync(join(blog,image.url.slice(1)),'utf8'),'GIF89a-live');
   assert.equal((await api('entries/'+post.id)).body,undefined);
-  assert.deepEqual(archive().stale,[]);
+  assert.deepEqual((await archive()).stale,[]);
   const newer=await api('admin/save',{...draft,action:'publish',title:'Updated',body:'Revised'});
-  assert.deepEqual(archive().stale,[image.url.slice(1)]);
+  assert.deepEqual((await archive()).stale,[image.url.slice(1)]);
   assert.match(readFileSync(file,'utf8'),/Revised/);
   await api('admin/withdraw',newer);
-  assert.deepEqual(archive().stale.sort(),[doc,image.url.slice(1)].sort());
+  assert.deepEqual((await archive()).stale.sort(),[doc,image.url.slice(1)].sort());
   assert.match(readFileSync(file,'utf8'),/Revised/);
 });
 test('homepage footer shows the ICP filing number only when configured',async t=>{
-  assert.throws(()=>createSite({icp:'<b>京ICP备00000000号</b>'}),/JIMU_ICP/);
+  await assert.rejects(createSite({icp:'<b>京ICP备00000000号</b>'}),/JIMU_ICP/);
   async function home(icp) {
     const dir=mkdtempSync(join(tmpdir(),'jimu-test-'));
-    const server=createSite({data:join(dir,'data'),apps:join(dir,'apps'),icp});
+    const server=await createSite({db:await database(t),data:join(dir,'data'),apps:join(dir,'apps'),icp});
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
     t.after(async()=>{ server.close(); await once(server,'close'); rmSync(dir,{recursive:true,force:true}) });

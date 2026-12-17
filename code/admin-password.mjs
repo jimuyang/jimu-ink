@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { setPassword } from './auth.mjs';
@@ -33,7 +32,7 @@ process.umask(0o077);
 try {
   const password=await readPassword();
   if(/[\r\n]/.test(password)) throw new Error('密码只能有一行');
-  await setPassword(process.env.JIMU_DATA || join(import.meta.dirname,'data'),password);
+  await setPassword(process.env.JIMU_DB,password);
   console.log('管理员密码已设置，旧会话已失效。请用 admin 登录 /admin。');
 } catch(error) {
   console.error(error.message);

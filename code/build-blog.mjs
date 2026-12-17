@@ -43,8 +43,8 @@ export function blogImages(posts) {
   return images;
 }
 
-export function buildBlog({data=join(root,'data'),output=join(root,'dist')}={}) {
-  const posts = publishedBlogs(data);
+export async function buildBlog({db,data=join(root,'data'),output=join(root,'dist')}={}) {
+  const posts = await publishedBlogs(db);
   const images = blogImages(posts);
   // Never merge a new release into an old one. Withdrawn posts must disappear.
   mkdirSync(output,{recursive:true});
@@ -65,7 +65,7 @@ export function buildBlog({data=join(root,'data'),output=join(root,'dist')}={}) 
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
   process.umask(0o077);
-  const {directory,count,images} = buildBlog({data:process.env.JIMU_DATA});
+  const {directory,count,images} = await buildBlog({db:process.env.JIMU_DB,data:process.env.JIMU_DATA});
   console.log(`已在本机生成 ${count} 篇博客、${images} 张配图。未上传。`);
   console.log(directory);
 }

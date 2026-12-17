@@ -8,19 +8,17 @@ import {randomBytes} from 'node:crypto';
 import {createSite} from '../server.mjs';
 import {setPassword} from '../auth.mjs';
 import {openShares,shareLimit} from '../shares.mjs';
+import {connect} from '../db.mjs';
+import {database} from './database.mjs';
 
-function temporary(t){
-  const data=mkdtempSync(join(tmpdir(),'jimu-share-'));
-  t.after(()=>rmSync(data,{recursive:true,force:true}));
-  return data;
-}
 async function fixture(t) {
+  const db=await database(t);
   const data=mkdtempSync(join(tmpdir(),'jimu-share-'));
   const password=randomBytes(20).toString('hex');
-  await setPassword(data,password);
+  await setPassword(db,password);
   let now=Date.now(),origin,server,cookie='';
   async function start(){
-    server=createSite({data,now:()=>now});
+    server=await createSite({db,data,now:()=>now});
     server.listen(0,'127.0.0.1');
     await once(server,'listening');
     origin='http://127.0.0.1:'+server.address().port;
@@ -124,16 +122,17 @@ test('wrong PIN cooldown survives restart, expires separately from the administr
   assert.equal((await send(root)).status,200);
 });
 test('file, directory and whole site quotas fail without leaving partial files',async t=>{
-  const shares=openShares(temporary(t),{maxFolder:10,maxTotal:14});
+  const db=connect(await database(t));
   try{
+    const shares=await openShares(db,{maxFolder:10,maxTotal:14});
     const {id:a}=await shares.create({name:'a',pin},()=> 'session');
     const {id:b}=await shares.create({name:'b',pin},()=> 'session');
-    assert.throws(()=>shares.upload(a,'large',Buffer.alloc(shareLimit+1)),{status:413});
-    shares.upload(a,'one',body);
-    assert.throws(()=>shares.upload(a,'extra',Buffer.alloc(3)),{status:507});
-    assert.throws(()=>shares.upload(b,'extra',Buffer.alloc(7)),{status:507});
-    assert.equal(shares.list(a).files.length,1);
-    assert.equal(shares.list(b).files.length,0);
-    shares.upload(b,'allowed',Buffer.alloc(6));
-  }finally{shares.close()}
+    await assert.rejects(shares.upload(a,'large',Buffer.alloc(shareLimit+1)),{status:413});
+    await shares.upload(a,'one',body);
+    await assert.rejects(shares.upload(a,'extra',Buffer.alloc(3)),{status:507});
+    await assert.rejects(shares.upload(b,'extra',Buffer.alloc(7)),{status:507});
+    assert.equal((await shares.list(a)).files.length,1);
+    assert.equal((await shares.list(b)).files.length,0);
+    await shares.upload(b,'allowed',Buffer.alloc(6));
+  }finally{await db.end()}
 });

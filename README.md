@@ -1,6 +1,6 @@
 # 积木
 
-> 积木是一个用原生 HTML、CSS、JavaScript 和 Node.js 搭建的个人站。一个进程提供前台、Markdown 发布后台和 API，SQLite 保存草稿与已发布内容。
+> 积木是一个用原生 HTML、CSS、JavaScript 和 Node.js 搭建的个人站。同一个程序提供前台、Markdown 发布后台和 API，草稿、发布版本和登录状态存在 MySQL。程序可以同时跑多份，由 Nginx 分发请求。
 
 [阶段版本](#阶段版本) · [本机启动](#本机启动) · [后台登录](#后台登录) · [写博客](#写博客) · [发布工具](#发布工具) · [博客归档](#博客归档) · [静态导出](#静态导出) · [部署计划](#部署计划)
 
@@ -11,6 +11,8 @@
 ## 阶段版本
 
 **第一阶段（进行中）· 单台服务器直接部署代码。** 目标是在一台服务器上运行前台、发布后台、API 和 SQLite。关掉开发电脑后，读者仍能访问 `jimu.ink`，站长仍能登录后台发布内容。具体步骤见[部署计划](#部署计划)。
+
+**第二阶段（开发中）· 水平扩展。** 同一个程序跑两份，Nginx 轮流分发请求，内容和登录状态放进独立的 MySQL。任何一份停掉或重启，读者都照常访问。先在本机用 Docker Compose 验证，见[本机启动](#本机启动)，再搬到服务器。
 
 阶段按部署架构划分。每个阶段验收通过后，推送对应的代码和阶段标签。以下两个旧标签都保留在原提交，记录第一阶段内的开发进度。
 
@@ -23,32 +25,64 @@
 
 ## 本机启动
 
-使用 Node.js 24 或更高版本。在仓库根目录运行以下命令。
+本机用 Docker Compose 一次起齐 MySQL、两个应用容器和 Nginx，需要先装好 Docker Desktop。在仓库根目录运行以下命令。第一行生成数据库密码，写进被 Git 忽略的 `.env`。
 
 ```sh
-npm --prefix code ci
-npm --prefix code test
-npm --prefix code run admin:password
-npm --prefix code start
+printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" > .env
+docker compose up -d --build
+docker compose exec app1 npm run admin:password
 ```
 
-打开[首页](http://127.0.0.1:4178/)或[发布后台](http://127.0.0.1:4178/admin)。首次启动自动创建空数据库。日常运行只需在仓库根目录执行 `npm --prefix code start`，也可以进入 `code/` 后执行 `npm start`。目前可发布博客和工具，视频和商业仅保留栏目入口。
+打开[首页](http://localhost:8080/)或[发布后台](http://localhost:8080/admin)。首次启动自动建表。目前可发布博客和工具，视频和商业仅保留栏目入口。`docker compose down` 停止服务，数据留在 `mysql` 和 `files` 两个卷里；加 `-v` 会连数据一起删除。
 
-服务默认只监听 `127.0.0.1:4178`。停服后备份 `code/data/` 和 `code/apps/`，保留草稿、图片、工具数据和应用源码。备份包含敏感数据，请妥善保管。
+```mermaid
+flowchart LR
+    accTitle: 第二阶段在本机的架构
+    accDescr: Nginx 把请求轮流转给两个应用容器。两个容器共用一个 MySQL 和一个文件卷，所以哪个容器都能接下一个请求。
+    U("浏览器") -->|localhost:8080| N("Nginx · 负载均衡")
+    N --> A1("应用容器 app1")
+    N --> A2("应用容器 app2")
+    A1 & A2 -->|文章、登录、共享文件| DB[("MySQL")]
+    A1 & A2 -->|配图、工具| F[("共享文件卷")]
+    classDef app fill:#e3f2ea,stroke:#36745b,color:#133e2c
+    class A1,A2 app
+```
 
-旧版升级时，请先停服并备份原有的 `data/` 和 `apps/`。如需沿用原路径，可将 `JIMU_DATA` 和 `JIMU_APPS` 设为对应的绝对路径，再启动服务。
+用下面几条命令验证负载均衡。Nginx 日志每行末尾是接这次请求的容器地址。
+
+```sh
+docker compose logs -f nginx   # 两个容器的地址轮流出现
+docker compose stop app1       # 停掉一个，网站照常访问
+docker compose start app1
+docker compose restart app2    # 一次重启一个，正在访问的读者不受影响
+```
+
+测试在 Compose 网络里运行，每个用例新建一个临时库，跑完删除。
+
+```sh
+docker compose run --rm test
+```
+
+不用 Docker 时，自备 MySQL 8.4，把 `JIMU_DB` 设为站点数据库地址、`JIMU_TEST_DB` 设为有建库权限的账号地址，再运行 `npm --prefix code ci`、`npm --prefix code test` 和 `npm --prefix code start`。服务默认只监听 `127.0.0.1:4178`。
+
+当前限制：
+
+- 两个容器在同一台机器上，机器宕机全站就停，出口带宽也不变。
+- 配图和工具文件放在本机的共享卷里，换成多台机器时要改用对象存储。工具后端仍然各用一个 SQLite 文件。
+- 还没有把第一阶段 SQLite 数据导入 MySQL 的脚本，搬到服务器前补上。
+- 备份要同时覆盖 MySQL 和 `files` 卷，两者都含敏感数据。
 
 ## 后台登录
 
-首次设置或重设密码时，在运行站点的机器上进入仓库根目录，用运行站点的账号执行以下命令。
+首次设置或重设密码时，在仓库根目录执行以下命令。
 
 ```sh
-npm --prefix code run admin:password
+docker compose exec app1 npm run admin:password
 ```
 
-按提示输入两次相同的非空密码。输入时终端不显示字符。本机和服务器各自设置密码。使用自定义 `JIMU_DATA` 时，设置密码与启动服务要指向同一目录。
+按提示输入两次相同的非空密码。输入时终端不显示字符。本机和服务器各自设置密码。不用 Docker 时，设置密码与启动服务要连同一个 `JIMU_DB`。
 
-打开[本机发布后台](http://127.0.0.1:4178/admin)，用固定账号 `admin` 登录。如果页面仍显示设置提示，点「已设置，刷新登录」。没有默认密码或网页注册入口。重设密码会立即注销所有设备，无需重启服务。
+打开[本机发布后台](http://localhost:8080/admin)，用固定账号 `admin` 登录。如果页面仍显示设置提示，点「已设置，刷新登录」。没有默认密码或网页注册入口。重设密码会立即注销所有设备，无需重启服务。
 
 ```mermaid
 flowchart LR
@@ -65,26 +99,26 @@ flowchart LR
 ```
 
 - 会话有效期为 12 小时。选择「退出登录」可立即注销当前会话。如果编辑时登录过期，重新登录后请再保存一次，刷新页面会丢失未保存的文字。
-- 同一服务在一分钟内累计 5 次登录失败会暂停登录，窗口结束后可重试。其他已登录设备可以继续使用。
-- `code/data/auth.sqlite` 保存密码的加盐 scrypt 哈希和会话令牌摘要。它与站点数据一样被 Git 忽略，博客导出也不会读取它。
+- 所有应用容器合计，一分钟内累计 5 次登录失败会暂停登录，窗口结束后可重试。其他已登录设备可以继续使用。
+- MySQL 的 `admin` 表保存密码的加盐 scrypt 哈希，`sessions` 表保存会话令牌摘要。博客导出不会读取它们。
 - 配图被已发布的 Markdown 正文引用时才对读者开放。撤回后，其他已发布文章仍引用的同一张图会继续公开。
 
 ## 共享文件
 
-管理员登录后，从「工具」或后台的[共享文件](http://127.0.0.1:4178/admin/share)进入。新建目录时设置 4 位数字密码，可以用 0 开头。其他人即使知道密码和地址也无法访问。
+管理员登录后，从「工具」或后台的[共享文件](http://localhost:8080/admin/share)进入。新建目录时设置 4 位数字密码，可以用 0 开头。其他人即使知道密码和地址也无法访问。
 
-每个目录单独解锁，授权绑定当前管理员会话，2 小时后失效。可随时点「锁定目录」。同一目录连续输错 5 次后暂停验证 15 分钟。文件保存在数据目录的 `shares.sqlite` 中，随数据一起备份，不进入博客导出。单文件上限 20 MiB，每个目录上限 200 MiB、200 个文件，全部目录合计上限 1 GiB、10000 个文件。重名文件需改名后上传。
+每个目录单独解锁，授权绑定当前管理员会话，2 小时后失效。可随时点「锁定目录」。同一目录连续输错 5 次后暂停验证 15 分钟。文件保存在 MySQL 的 `files` 表中，随数据库一起备份，不进入博客导出。单文件上限 20 MiB，每个目录上限 200 MiB、200 个文件，全部目录合计上限 1 GiB、10000 个文件。重名文件需改名后上传。
 
 ## 写博客
 
-1. 打开[写博客](http://127.0.0.1:4178/admin?new=blog)，输入标题和 Markdown 正文，或导入 `.md`。标题留空时优先采用文件中的一级标题。
-2. 可直接粘贴图片，也可点「插入图片」。导入文稿不会自动读取相邻文件或下载外链图片，请在编辑器内重新插入。导出 `.md` 保留图片路径，图片文件在 `code/data/images/`。
+1. 打开[写博客](http://localhost:8080/admin?new=blog)，输入标题和 Markdown 正文，或导入 `.md`。标题留空时优先采用文件中的一级标题。
+2. 可直接粘贴图片，也可点「插入图片」。导入文稿不会自动读取相邻文件或下载外链图片，请在编辑器内重新插入。导出 `.md` 保留图片路径，图片文件在 `files` 卷的 `data/images/`。
 3. 按 `⌘ S` 保存草稿，点「保存并预览」检查标题、代码块、表格和配图。点「发布到本机」后才在首页出现。
 4. 修改后保存草稿，读者仍看到上一次发布的版本。点「更新发布」才会替换，原链接保持不变。「撤回发布」保留草稿。
 
 ## 发布工具
 
-[添加工具](http://127.0.0.1:4178/admin?new=tools) 的说明区也支持 Markdown。按工具的运行方式选一种入口。
+[添加工具](http://localhost:8080/admin?new=tools) 的说明区也支持 Markdown。按工具的运行方式选一种入口。
 
 | 入口 | 准备什么 | 运行方式 |
 | --- | --- | --- |
@@ -92,7 +126,7 @@ flowchart LR
 | 应用链接 | 现有应用的 HTTP 或 HTTPS 地址 | 新标签页打开，原服务需要运行 |
 | 本机应用 | 在 `code/apps/应用名/` 放入 `index.html` 和 `server.mjs`，目录名使用英文、数字、下划线或短横线，以字母或数字开头 | 页面通过 `window.jimu.call` 调用本机后端，每个工具有独立的 SQLite 数据库 |
 
-本机应用只加载这两个文件，修改后点「重新读取目录」再保存。前端调用 `await window.jimu.call('count', {})` 时，`server.mjs` 可以这样写。
+用 Compose 运行时，应用目录在 `files` 卷的 `apps/` 下，可以用 `docker compose cp 应用名 app1:/var/lib/jimu-ink/apps/` 放进去。本机应用只加载这两个文件，修改后点「重新读取目录」再保存。前端调用 `await window.jimu.call('count', {})` 时，`server.mjs` 可以这样写。
 
 ```js
 export default async function ({ action, db }) {
@@ -111,7 +145,7 @@ export default async function ({ action, db }) {
 flowchart LR
     accTitle: 从发布后台到读者和 Git 仓库
     accDescr: 保存草稿只修改草稿字段。发布后前台可读取发布版本，归档命令将已发布的博客和引用的配图写入 blog 目录。
-    E("发布后台") -->|保存| D[("SQLite 草稿")]
+    E("发布后台") -->|保存| D[("MySQL 草稿")]
     D -->|发布| L[("已发布版本")]
     L -->|供 API 读取| R("前台")
     L -->|导出博客| M("blog/ 下的 Markdown 和配图")
@@ -120,10 +154,10 @@ flowchart LR
     class L,M live
 ```
 
-从运行站点的电脑上执行以下命令。`JIMU_DATA` 可指定站点使用的数据目录。
+在仓库根目录执行以下命令，从本机 Compose 里的站点导出。不用 Docker 时，设好 `JIMU_DB` 和 `JIMU_DATA` 后运行 `npm --prefix code run export:blog`。
 
 ```sh
-npm --prefix code run export:blog
+docker compose run --rm -v ./blog:/app/blog app1 node export-blog.mjs
 git status --short --untracked-files=all -- blog/
 ```
 
@@ -134,13 +168,15 @@ git status --short --untracked-files=all -- blog/
 
 ## 静态导出
 
-运行 `npm --prefix code run build:blog`。命令会列出文章数、图片数和新生成的 `code/dist/blog-…/` 目录。这里只产生本机文件，不会上传。
+运行 `docker compose run --rm -v ./code/dist:/app/code/dist app1 node build-blog.mjs`。命令会列出文章数、图片数和新生成的 `code/dist/blog-…/` 目录。这里只产生本机文件，不会上传。
 
 - 每次打包包含**所有在本机已发布的博客**。打包前检查清单，将不想公开的文章撤回。草稿、本机工具、后台、源码和数据库不进发布目录。
 - 部署时把**选中版本的子目录**作为域名根目录，文章路径为 `/blog/<文章 ID>/`。只传该版本的内容，保留上一版供回滚。
 - 本机修改或撤回不会自动影响公网。重新打包后切换到新目录，避免旧文章和配图残留。回滚前先核对旧版本是否包含已撤回的内容。
 
 ## 部署计划
+
+> 本节是第一阶段的做法，对应 `main` 分支上用 SQLite 的版本。第二阶段的服务器部署步骤，等本机验证完再补。
 
 第一阶段把 Git 中的 `code/` 直接部署到一台 Ubuntu 服务器。前台、后台和 API 共用一个 Node.js 进程，由 [systemd](code/deploy/jimu-ink.service) 管理。先通过 SSH 验收，完成备案和 HTTPS 配置后再对外开放。
 
@@ -201,6 +237,6 @@ Nginx 必须保留原始 Host，覆盖 `X-Forwarded-Proto` 为实际协议，并
 
 ### 实现入口
 
-[HTTP 服务](code/server.mjs#L26) · [密码和会话](code/auth.mjs) · [草稿和发布版本](code/store.mjs#L139) · [前台渲染](code/site.js#L76) · [已发布博客](code/store.mjs#L36) · [Markdown 归档](code/export-blog.mjs) · [静态打包](code/build-blog.mjs#L46) · [登录测试](code/test/auth.test.mjs) · [发布回归测试](code/test/publish.test.mjs)
+[HTTP 服务](code/server.mjs#L30) · [数据库连接](code/db.mjs) · [密码和会话](code/auth.mjs) · [草稿和发布版本](code/store.mjs#L148) · [前台渲染](code/site.js#L76) · [已发布博客](code/store.mjs#L44) · [Markdown 归档](code/export-blog.mjs) · [静态打包](code/build-blog.mjs#L46) · [容器编排](compose.yaml) · [负载均衡](code/deploy/nginx.compose.conf) · [登录测试](code/test/auth.test.mjs) · [发布回归测试](code/test/publish.test.mjs) · [多实例测试](code/test/instances.test.mjs)
 
 鉴权设计参考 [OWASP 密码存储指南](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)和[会话管理指南](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)。

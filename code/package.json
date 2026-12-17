@@ -8,9 +8,10 @@
     "admin:password": "node admin-password.mjs",
     "build:blog": "node build-blog.mjs",
     "export:blog": "node export-blog.mjs",
-    "test": "node --test"
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "markdown-it": "14.3.4"
+    "markdown-it": "14.3.4",
+    "mysql2": "3.27.0"
   }
 }
